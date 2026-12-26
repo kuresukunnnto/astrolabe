@@ -12,7 +12,7 @@ function time() {
   return `<section class="tiles st4"><div class="tile"><span>今週</span><b>${hm(w)}</b></div><div class="tile"><span>30日の合計</span><b>${hm(sum(M, totalOf))}</b></div><div class="tile"><span>30日に解いた数</span><b>${q}問</b></div><div class="tile"><span>連続</span><b>${streak()}日</b></div></section>
   <section><h2>26週間</h2>${heat(d, 26, totalOf, x => totalOf(x) ? hm(totalOf(x)) : '記録なし')}</section>
   <section><h2>今週の教科</h2><div class="kv">${on().map(a => { const r = sum(W, x => secOf(a.id, x)), p = sum(P, x => (x.items.find(i => i.id === a.id)?.min || 0)) * 60; return `<div class="s-${a.id}"><b>${a.subj}</b><div class="gb"><i style="width:${r / max * 100}%"></i>${p ? `<u style="left:${p / max * 100}%"></u>` : ''}</div><span>${hm(r)}</span></div>`; }).join('')}</div><p class="lead">縦線が今週の計画です。</p></section>
-  <section><h2>紙の勉強</h2><p>学校のワークや単語帳の時間は、ここで足せます。アプリの中の時間は自動で入ります。</p><div class="row"><button class="btn" data-tstart>${icon('clock')}いま計りはじめる</button><button class="btn" data-ladd>時間を足す・直す</button></div></section>`;
+  <section><h2>紙の勉強</h2><p>学校のワークや単語帳の時間は、ここで足せます。アプリの中の時間は自動で入ります。</p><div class="row"><button class="btn" data-tstart>${icon('clock')}いま計りはじめる</button><button class="btn" data-ladd>時間を足す・直す</button><a class="btn" href="#focus">時間を区切って計る</a></div></section>`;
 }
 const lv = (x) => !x.tried ? 0 : x.m < .25 ? 1 : x.m < .5 ? 2 : x.m < .75 ? 3 : 4;
 function map() {

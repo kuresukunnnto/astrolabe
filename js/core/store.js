@@ -14,7 +14,7 @@ export const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') && iso(at(s)) === s
  * set: exam 本番の日 / start 計画を始めた日 / mins 曜日ごとの分(日曜から) / on 使う教科 / w 自分で決めた配分(null はおまかせ)
  *      subs 選んだ科目 / jr 中学範囲を数えるか
  */
-const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', t: 0 }, goals: [], mocks: [], ev: [], books: [], log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, del: {}, saved: 0 });
+const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, del: {}, saved: 0 });
 const fill = j => { const f = fresh(), s = { ...f, ...j, set: { ...f.set, ...j.set } }; s.set.subs = { ...f.set.subs, ...s.set.subs }; s.est = { ...f.est, ...s.est }; return s; };
 let S = fresh();
 export function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); S = j && j.v === 1 ? fill(j) : fresh(); } catch { S = fresh(); } return S; }
@@ -23,16 +23,17 @@ export const state = () => S;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { return false; } }
 export const setting = (k, v) => { S.set[k] = v; S.set.t = Date.now(); save(); };
 let n = 0; const newId = () => Date.now().toString(36) + (n++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
-/** 一覧(goals・mocks・ev・books)に1件入れる。id があれば上書き */
+/** 一覧(goals・mocks・ev・books・notes・past・apply)に1件入れる。id があれば上書き */
 export function put(list, x) { const L = S[list], i = x.id ? L.findIndex(y => y.id === x.id) : -1, y = { ...x, id: x.id || newId(), t: Date.now() }; if (i >= 0) L[i] = y; else L.push(y); save(); return y; }
 export function drop(list, id) { S[list] = S[list].filter(x => x.id !== id); S.del[id] = Date.now(); save(); }
 export const find = (list, id) => S[list].find(x => x.id === id);
 
 // 紙の勉強の時間
 export function addLog(date, sub, sec) { const d = S.log[date] ||= {}; d[sub] = Math.max(0, Math.min(86400, Math.round((d[sub] || 0) + sec))); if (!d[sub]) delete d[sub]; if (!Object.keys(d).length) delete S.log[date]; save(); }
-export const startTimer = sub => { S.timer = { s: sub, t0: Date.now() }; save(); };
+/** goal: 終わりにする分 / brk: そのあとの休けいの分 / rest: 休けい中 */
+export const startTimer = (sub, x = {}) => { S.timer = { s: sub, t0: Date.now(), ...x }; save(); };
 /** 止め忘れにそなえて、1回は6時間まで。日をまたいだら始めた日に入れる */
-export function stopTimer(keep = true) { const t = S.timer; if (!t) return 0; const sec = Math.min(6 * 3600, Math.max(0, Math.round((Date.now() - t.t0) / 1000))); S.timer = null; if (keep && sec >= 30) addLog(iso(new Date(t.t0)), t.s, sec); else save(); return sec; }
+export function stopTimer(keep = true) { const t = S.timer; if (!t) return 0; if (t.rest) { S.timer = null; save(); return 0; } const sec = Math.min(t.goal ? t.goal * 60 : 6 * 3600, Math.max(0, Math.round((Date.now() - t.t0) / 1000))); S.timer = null; if (keep && sec >= 30) addLog(iso(new Date(t.t0)), t.s, sec); else save(); return sec; }
 
 /** 教材を date までに進めた位置を記録する */
 export function bookTo(id, done) { const b = find('books', id); if (!b) return; b.done = Math.max(0, Math.min(b.total, Math.round(done))); (b.log ||= {})[today()] = b.done; const k = Object.keys(b.log).sort(); while (k.length > 120) delete b.log[k.shift()]; b.t = Date.now(); save(); }
@@ -44,9 +45,9 @@ const num = x => typeof x === 'number' && isFinite(x) ? x : 0;
 /** 2つの記録を合わせる。同じものは新しい方、勉強時間は長い方を残す */
 export function merge(a, b) {
   const A = fill(a), B = fill(b), o = fill(A); o.del = { ...B.del, ...A.del };
-  for (const l of ['goals', 'mocks', 'ev', 'books']) { const m = new Map(); for (const x of [...A[l], ...B[l]]) if (x && x.id && !(num(o.del[x.id]) >= num(x.t)) && !(m.has(x.id) && num(m.get(x.id).t) >= num(x.t))) m.set(x.id, x); o[l] = [...m.values()]; }
+  for (const l of ['goals', 'mocks', 'ev', 'books', 'notes', 'past', 'apply']) { const m = new Map(); for (const x of [...A[l], ...B[l]]) if (x && x.id && !(num(o.del[x.id]) >= num(x.t)) && !(m.has(x.id) && num(m.get(x.id).t) >= num(x.t))) m.set(x.id, x); o[l] = [...m.values()]; }
   o.log = {}; for (const L of [A.log, B.log]) for (const d in L) for (const s in L[d]) { const x = o.log[d] ||= {}; x[s] = Math.max(x[s] || 0, num(L[d][s])); }
-  o.check = { ...B.check, ...A.check }; o.memo = { ...B.memo, ...A.memo }; o.off = { ...B.off, ...A.off }; if (num(B.set.t) > num(A.set.t)) { o.set = B.set; o.est = B.est; } return o;
+  o.check = { ...B.check, ...A.check }; o.memo = { ...B.memo, ...A.memo }; o.off = { ...B.off, ...A.off }; o.bag = { ...B.bag, ...A.bag }; if (num(B.set.t) > num(A.set.t)) { o.set = B.set; o.est = B.est; } return o;
 }
 export const own = () => ({ app: APP, at: new Date().toISOString(), data: S });
 export function restore(d) { if (!d || d.v !== 1) throw new Error('Astrolabeのバックアップではないようです'); S = merge(S, d); save(); }
