@@ -66,4 +66,8 @@ export function tasks(d = today()) {
   for (const b of s.books) { const q = bookToday(b, d); if (b.done < b.total || b.log?.[d] !== undefined) T.push({ type: 'book', key: `${d}:b-${b.id}`, id: b.s, b, q, done: q.ok }); } return { off: !!s.off[d], cap: x?.cap || 0, list: T };
 }
 /** 予定。自分で入れたものに、本番と共通テストを足す */
-export function events(s = state()) { const o = s.ev.map(e => ({ ...e })); if (s.set.exam) { if (s.set.ct) { const c = ctDate(examYear(s.set.exam)); if (c < s.set.exam) o.push({ id: '', date: c, name: '大学入学共通テスト', kind: 'exam', auto: 1 }); } o.push({ id: '', date: s.set.exam, name: s.goals[0] ? `${s.goals[0].name} 本番` : '本番', kind: 'exam', auto: 1 }); } for (const g of s.goals.slice(1)) if (g.date) o.push({ id: '', date: g.date, name: g.name, kind: 'exam', auto: 1 }); return o.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }
+export function events(s = state()) { const o = s.ev.map(e => ({ ...e })); if (s.set.exam) { if (s.set.ct) { const c = ctDate(examYear(s.set.exam)); if (c < s.set.exam) o.push({ id: '', date: c, name: '大学入学共通テスト', kind: 'exam', auto: 1 }); } o.push({ id: '', date: s.set.exam, name: s.goals[0] ? `${s.goals[0].name} 本番` : '本番', kind: 'exam', auto: 1 }); } for (const g of s.goals.slice(1)) if (g.date) o.push({ id: '', date: g.date, name: g.name, kind: 'exam', auto: 1 });
+  // 出願の表に入れた日。同じ本番がもうあれば重ねない
+  const add = (date, name, kind) => { if (date) o.push({ id: '', date, name, kind, auto: 1 }); };
+  for (const x of s.apply) { if (!x.sent) add(x.close, `${x.name} 出願の締切`, 'apply'); if (!(x.kind === 'ct' && o.some(e => e.name === '大学入学共通テスト')) && x.kind !== 'kr' && !o.some(e => e.kind === 'exam' && e.date === x.exam && (e.name.includes(x.name) || x.name.includes(e.name.replace(' 本番', ''))))) add(x.exam, `${x.name} 試験`, 'exam'); add(x.result, `${x.name} 発表`, 'apply'); add(x.pay, `${x.name} 入学手続きの締切`, 'apply'); }
+  return o.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }

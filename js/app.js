@@ -3,9 +3,10 @@ import { $, $$, esc, icon, head, toast, ask, hm, clock, md, copy, saveFile, setT
 import * as st from './core/store.js';
 import * as ap from './core/apps.js';
 import { tasks, events, legNow } from './core/plan.js';
+import { dueNotes } from './core/kit.js';
 import { disc } from './ui/disc.js';
 import { installHTML, promptInstall, onInstallChange, standalone } from './ui/install.js';
-import * as plan from './ui/plan.js'; import * as mock from './ui/mock.js'; import * as goal from './ui/goal.js'; import * as stats from './ui/stats.js'; import * as frame from './ui/frame.js'; import * as update from './ui/update.js';
+import * as plan from './ui/plan.js'; import * as mock from './ui/mock.js'; import * as goal from './ui/goal.js'; import * as stats from './ui/stats.js'; import * as kit from './ui/kit.js'; import * as frame from './ui/frame.js'; import * as update from './ui/update.js';
 const main = $('#main'), nav = $('#nav'), S = st.state;
 export const go = h => { if (location.hash === '#' + h) route(); else location.hash = '#' + h; };
 const theme = () => { const t = S().set.theme; if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
@@ -16,15 +17,16 @@ function taskRow(x) {
   const m = Math.floor(x.sec / 60); return `<li class="s-${x.id}${x.done ? ' ok' : ''}"><button class="tk" data-chk="${x.key}" aria-pressed="${x.done}" aria-label="${ap.APP[x.id].subj}を終わりにする">${icon('check')}</button><div class="tb1"><p class="th"><b>${ap.APP[x.id].subj}</b><span>${m ? `${m} / ` : ''}${x.min}分</span></p><div class="mt"><i style="width:${Math.min(100, x.sec / x.min / .6)}%"></i></div><div class="stp">${x.steps.map((s, i) => `<a href="#a-${x.id}-${s.go}"${i ? '' : ' class="f"'}><b>${esc(s.name)}</b><span>${esc(s.note)}</span></a>`).join('')}</div></div><button class="ib tm" data-tstart="${x.id}" aria-label="${ap.APP[x.id].subj}の紙の勉強を計る">${icon('clock')}</button></li>`;
 }
 function home() {
-  const s = S(), d = st.today(), T = tasks(), E = events().filter(e => e.date >= d && !(e.auto && e.date === s.set.exam)).slice(0, 3), miss = s.ev.filter(e => e.kind === 'mock' && e.date < d && st.between(e.date, d) < 40 && !s.mocks.some(m => m.ev === e.id)), leg = legNow(), W = ap.weakAll(5), tot = ap.totalOf(d), n = ap.APPS.reduce((a, x) => a + ap.dayOf(x.id, d).n, 0), left = s.mocks.reduce((a, m) => a + (m.todo || []).filter(x => !x.done).length, 0), any = ap.APPS.some(a => ap.read(a.id)) || Object.keys(s.log).length, old = any && (!s.saved || Date.now() - s.saved > 30 * st.DAY) && s.set.start && st.between(s.set.start, d) > 14;
+  const s = S(), d = st.today(), T = tasks(), E = events().filter(e => e.date >= d && !(e.auto && e.date === s.set.exam)).slice(0, 3), nt = dueNotes().length, miss = s.ev.filter(e => e.kind === 'mock' && e.date < d && st.between(e.date, d) < 40 && !s.mocks.some(m => m.ev === e.id)), leg = legNow(), W = ap.weakAll(5), tot = ap.totalOf(d), n = ap.APPS.reduce((a, x) => a + ap.dayOf(x.id, d).n, 0), left = s.mocks.reduce((a, m) => a + (m.todo || []).filter(x => !x.done).length, 0), any = ap.APPS.some(a => ap.read(a.id)) || Object.keys(s.log).length, old = any && (!s.saved || Date.now() - s.saved > 30 * st.DAY) && s.set.start && st.between(s.set.start, d) > 14;
   const str = ap.streak(), dn = T.list.filter(x => x.done).length;
   main.innerHTML = `<div class="hero home"><div class="wrap"><div class="brand"><b><span class="wm">Astrolabe</span></b><a class="ib" href="#search" aria-label="単元をさがす">${icon('search')}</a><a class="ib" href="#setup" aria-label="設定">${icon('gear')}</a></div>
   <div class="hg"><div class="dw">${disc()}</div><div class="hs"><p class="leg">${leg ? 'いまの区間' : 'ようこそ'}</p><h1>${leg ? esc(leg.name) : '6つの星を、1つの空に'}</h1><p>${leg ? leg.aim : '本番の日と使える時間を決めると、今週の割りふりと、きょうの課題が出ます。'}</p>${leg ? `<dl class="hn"><div><dt>きょう</dt><dd>${hm(tot)}</dd></div><div><dt>解いた数</dt><dd>${n}問</dd></div><div><dt>連続</dt><dd>${str}日</dd></div></dl>` : '<a class="btn lt" href="#setup">航路を引く</a>'}</div></div></div></div>
   <div class="wrap hm">${miss.length ? `<section class="note"><p><b>${esc(miss[0].name)}</b>の結果は出ましたか?</p><a class="btn sm" href="#edit-ev-${miss[0].id}">成績を入れる</a></section>` : ''}
-  <div class="cols"><section class="today"><div class="sh"><h2>きょう</h2>${T.list.length ? `<p>${dn}/${T.list.length}</p>` : ''}</div>${T.off ? `<p class="empty">きょうはおやすみです。</p><button class="btn sm" data-off="${d}">やっぱり進める</button>` : T.list.length ? `<ul class="tasks">${T.list.map(taskRow).join('')}</ul><p class="lead">アプリの時間が予定の8割に届くと、自動で印がつきます。</p>` : '<p class="empty">きょうは予定がありません。</p>'}</section>
+  <div class="cols"><section class="today"><div class="sh"><h2>きょう</h2>${T.list.length ? `<p>${dn}/${T.list.length}</p>` : ''}</div>${T.off ? `<p class="empty">きょうはおやすみです。</p><button class="btn sm" data-off="${d}">やっぱり進める</button>` : T.list.length ? `<ul class="tasks">${T.list.map(taskRow).join('')}</ul><p class="lead">アプリの時間が予定の8割に届くと、自動で印がつきます。</p>` : '<p class="empty">きょうは予定がありません。</p>'}${nt && !T.off ? `<a class="nb" href="#note">${icon('pen')}<span>まちがいノートの見直し</span><b>${nt}件</b></a>` : ''}</section>
   <div><section><h2>これから</h2>${E.length ? `<ul class="evs">${E.map(e => plan.evRow(e, false)).join('')}</ul>` : '<p class="empty">模試や定期テストの日を入れると、ここに日数が出ます。</p>'}<div class="row"><button class="btn sm" data-evadd>${icon('plus')}予定</button><a class="btn sm" href="#edit-new">${icon('plus')}模試の成績</a></div>${left ? `<p class="lead"><a href="#mock" data-tab="mock|r">模試の解き直しが、あと${left}件</a>あります。</p>` : ''}</section>
   ${W.length ? `<section><h2>先に固めたい単元</h2><ul class="rows">${W.map(stats.weakRow).join('')}</ul></section>` : ''}</div></div>
   <section><h2>6つのアプリ</h2><ul class="apps">${ap.APPS.map(a => { const x = ap.summary(a.id), off = a.id === 'info' && !frame.infoReady(); return `<li class="s-${a.id}"><a href="#a-${a.id}"><i><img src="${frame.url(a.id)}icons/${ICON[a.id]}" alt="" width="52" height="52" loading="lazy" onerror="this.remove()"></i><div><b>${a.name}<small>${a.subj}</small></b><span>${off ? '公開の準備中' : a.note}</span><em>${off ? '' : x.has ? `定着 ${Math.round(x.m * 100)}%　${x.today.n ? `きょう${x.today.n}問　` : ''}${x.due ? `復習${x.due}件` : ''}` : 'まだ記録がありません'}</em></div></a></li>`; }).join('')}</ul></section>
+  <section><h2>道具</h2>${kit.toolsHTML()}</section>
   <section><div class="tools"><a href="#search">${icon('search')}単元をさがす</a><a href="#data">${icon('save')}バックアップ</a>${standalone() ? '' : `<a href="#app">${icon('phone')}アプリに追加</a>`}<a href="#help">${icon('help')}使い方</a></div>${old ? '<p class="lead">しばらくバックアップを取っていません。<a href="#data">まとめて保存</a>しておくと安心です。</p>' : ''}</section></div>`;
 }
 const ICON = { math: 'lemma2-192.png', eng: 'folio-192.png', jpn: 'kotonoha-192.png', hist: 'chireki-192.png', sci: 'prism-192.png', info: 'cipher-192.png' };
@@ -50,6 +52,7 @@ function help() {
   main.innerHTML = head('使い方', '', true) + `<div class="wrap pr"><section><h2>星盤の見方</h2><p><b>外側の輪</b>は、計画を始めた日から本番までの道のりです。金色に光る部分が進んだ分で、針がきょうを指します。輪の切れこみは、時期の変わり目です。</p><p><b>6つの星</b>が教科です。まわりの輪は定着度、大きく光る星はきょう勉強した教科、赤い点は復習の時期が来たしるしです。押すと、そのアプリが中で開きます。</p><p>奥の細い線は、実物のアストロラーベと同じ描き方をした、北緯35度の空の座標です。ずれた輪は太陽の通り道で、時刻に合わせて回ります。</p></section>
   <section><h2>現実の模試とくらべる</h2><p>「模試」に成績表の数字を入れると、アプリで解いた共通テスト型・二次型の模試と並びます。アプリの点数は自動で入ります。</p></section>
   <section><h2>記録はどこにあるか</h2><p>全部、この端末のこのブラウザの中だけにあります。どこにも送りません。各アプリの記録は読むだけで、Astrolabeから書きかえることはありません(バックアップからもどすときだけ、記録がないアプリに書きます)。</p><p><b>iPhoneやiPadでは</b>、ホーム画面のアイコンごとに記録が分かれます。Astrolabeを追加したら、各アプリもAstrolabeの中で開くと、記録が1つにまとまります。</p></section>
+  <section><h2>道具について</h2><p><b>参考書ガイド</b>は、アプリと並べて使う市販の本の案内です。<b>まちがいノート</b>は、紙の問題を1・3・7・14・30・60日の間隔で出し直します。<b>過去問</b>、<b>出願と当日</b>、<b>集中タイマー</b>も、ホームの「道具」から開けます。</p></section>
   <section><h2>定着度の測り方</h2><p>数学・地歴公民・理科・情報は、基本と標準の問題の正答の具合から、英語と国語は、最後に正解した設問の割合から出します。各アプリの表示と同じ計算です。</p></section>
   <section><h2>得点の見こみについて</h2><p>志望校の見こみ点は、入れた得点率と配点をかけただけの目安です。合格の可能性を示すものではありません。判定は、模試の結果を見てください。</p></section><p class="lead">版 ${update.VER}　<button class="lk2" data-act="upd">新しい版を調べる</button></p></div>`;
 }
@@ -59,12 +62,12 @@ const appPage = () => { main.innerHTML = head('ホーム画面に追加', 'ア�
 let tick = 0;
 function timer() {
   let b = $('#timer'); const t = S().timer; clearInterval(tick); if (!t) { b?.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'timer'; document.body.append(b); }
-  b.className = 's-' + t.s; b.innerHTML = `<i class="dot"></i><span>${ap.APP[t.s]?.subj || ''}</span><b></b><button class="btn sm" data-act="tstop">止める</button>`; const f = () => { $('b', b).textContent = clock((Date.now() - t.t0) / 1000); }; f(); tick = setInterval(f, 1000);
+  b.className = 's-' + t.s; b.hidden = prev === 'focus'; b.innerHTML = `<i class="dot"></i><span>${t.rest ? '休けい' : ap.APP[t.s]?.subj || ''}</span><b></b><button class="btn sm" data-act="tstop">止める</button>`; const f = () => { if (kit.tickFocus()) { clearInterval(tick); if (['focus', 'home', 'stats'].includes(prev) && !$('dialog[open]')) again(); else timer(); return; } const x = (Date.now() - t.t0) / 1000; $('b', b).textContent = clock(t.goal ? Math.max(0, Math.ceil(t.goal * 60 - x)) : x); }; clearInterval(tick); tick = setInterval(f, 1000); f();
 }
 
 /* ---------- ルーター ---------- */
 let prev = '', hist = [];
-const TAB = [[/^(plan|setup)/, 'plan'], [/^(mock|edit-|m-)/, 'mock'], [/^(goal|g-)/, 'goal'], [/^stats/, 'stats']], PAGES = { home, search, data, help, app: appPage, plan: () => plan.page(main), setup: () => plan.setup(main), mock: () => mock.page(main), goal: () => goal.page(main), stats: () => stats.page(main) };
+const TAB = [[/^(plan|setup|books|note)/, 'plan'], [/^(mock|edit-|m-|past)/, 'mock'], [/^(goal|g-|apply)/, 'goal'], [/^(stats|focus)/, 'stats']], PAGES = { home, search, data, help, app: appPage, plan: () => plan.page(main), setup: () => plan.setup(main), mock: () => mock.page(main), goal: () => goal.page(main), stats: () => stats.page(main), books: () => kit.books(main), note: () => kit.notes(main), past: () => kit.past(main), apply: () => kit.apply(main), focus: () => kit.focus(main) };
 function route(keep) {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home'; if (h !== prev) { if (prev) hist.push(prev); hist = hist.slice(-30); if (prev.startsWith('a-')) frame.leave(); mock.leave(h); if (prev === 'data') pend = null; } prev = h;
   const y = scrollY, i = h.indexOf('-'), a = i < 0 ? h : h.slice(0, i), r = i < 0 ? '' : h.slice(i + 1), framed = a === 'a' && r; document.body.classList.toggle('framed', !!framed); $$('a', nav).forEach(x => x.setAttribute('aria-current', x.hash === '#' + ((TAB.find(([e]) => e.test(h)) || [0, 'home'])[1]) ? 'page' : 'false'));
@@ -78,11 +81,11 @@ document.addEventListener('click', async e => {
   if (d.tip) { const p = $('.ht'); if (p) p.textContent = d.tip; return; } if (d.tab) { const [n, v] = d.tab.split('|'); setTab(n, v); }
   if (d.tb) { const [n, v] = d.tb.split('|'); setTab(n, v); route(); return; }
   if (d.act) { ({
-    back: () => { const p = hist.pop(); go(p && !p.startsWith('a-') && p !== prev ? p : 'home'); hist.pop(); }, exit: () => go('home'), install: async () => { if (!await promptInstall()) appPage(); }, upd: () => update.check(true), tstop: () => { const s = st.stopTimer(); toast(s >= 30 ? `${hm(s)}を記録しました` : '30秒より短いので、記録しませんでした'); if (prev.startsWith('edit-')) timer(); else again(); },
+    back: () => { const p = hist.pop(); go(p && !p.startsWith('a-') && p !== prev ? p : 'home'); hist.pop(); }, exit: () => go('home'), install: async () => { if (!await promptInstall()) appPage(); }, upd: () => update.check(true), tstop: () => { const rest = S().timer?.rest, s = st.stopTimer(); kit.unlock(); if (!rest) toast(s >= 30 ? `${hm(s)}を記録しました` : '30秒より短いので、記録しませんでした'); if (prev.startsWith('edit-')) timer(); else again(); },
     save: () => { saveFile(`astrolabe-${st.today()}.json`, JSON.stringify({ ...st.own(), apps: ap.rawApps() })); st.markSaved(); toast('保存しました'); again(); }, wipe: async () => { if (await ask('Astrolabeの計画・模試・志望校の記録を、すべて消しますか? 元には戻せません。', '消す')) { st.reset(); theme(); toast('消しました'); go('home'); } },
   }[d.act] || (() => {}))(); return; }
   if (d.chk) { st.toggleCheck(d.chk); return again(); } if (d.q) { q = d.q; return search(); } if (d.exp) return saveFile(`${d.exp}-${st.today()}.json`, ap.appFile(d.exp, pend.raw[d.exp]));
-  for (const m of [plan, mock, goal, stats]) { const r = await m.click(d, t, prev, go); if (r) { if (r !== 'keep') again(); return; } }
+  for (const m of [plan, mock, goal, stats, kit]) { const r = await m.click(d, t, prev, go); if (r) { if (r !== 'keep') again(); return; } }
 });
 document.addEventListener('change', e => { for (const m of [plan, mock, goal, stats]) { const r = m.change(e, prev); if (r) { theme(); if (r !== 'keep') again(); return; } } });
 document.addEventListener('input', e => { plan.input(e); mock.input(e); goal.input(e, prev); });
@@ -91,6 +94,6 @@ const fresh = () => { if (['home', 'stats', 'plan', 'mock'].includes(prev) && !$
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { st.load(); fresh(); } });
 let sv = 0; addEventListener('storage', e => { if (!e.key || prev.startsWith('a-')) return; if (e.key === 'astrolabe-v1') st.load(); clearTimeout(sv); sv = setTimeout(fresh, 600); });
 onInstallChange(() => { if (prev === 'app') appPage(); });
-theme(); route(); update.watch(); frame.probe().then(c => { if (c && prev === 'home') again(); });
+theme(); route(); timer(); update.watch(); frame.probe().then(c => { if (c && prev === 'home') again(); });
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { /* オフライン機能なしで続行 */ });
