@@ -1,6 +1,6 @@
 // 全教科の受験計画。本番の日・曜日ごとの時間・教科の配分から、1週間の割りふりと今日の課題を毎回計算する(画面には依存しない)
 import { state, today, at, iso, addDays, between, monday, checked } from './store.js';
-import { APPS, due, nextUnit, weak, missed, secOf, appMocks, dayOf } from './apps.js';
+import { APPS, UNIT, ENTRY, due, nextUnit, weak, missed, secOf, appMocks, dayOf } from './apps.js';
 import { latestReal } from './score.js';
 /** 共通テストの1日目。1月13日以降の最初の土曜日 */
 export const ctDate = y => { const d = new Date(y, 0, 13); d.setDate(13 + (6 - d.getDay() + 7) % 7); return iso(d); };
@@ -29,12 +29,16 @@ export function weights(d = today(), s = state()) {
   if (!s.set.w) { const L = APPS.filter(a => o[a.id] > 0).map(a => [a.id, latestReal(a.id)?.dev]).filter(x => x[1]); if (L.length > 1) { const avg = L.reduce((a, x) => a + x[1], 0) / L.length; for (const [id, v] of L) if (v <= avg - 3) o[id] += 1; } }
   return o;
 }
+/** その日の、Claudeと立てた計画。おやすみの日と本番のあとは使わない */
+const aiDay = (d, s) => { const L = s.ai?.days?.[d]?.filter(y => s.set.on.includes(y.s)); return L?.length && !s.off[d] && !(s.set.exam && d > s.set.exam) ? L : null; };
 const BLOCK = 30;
 /** 1週間の割りふり。30分ずつ、配分に対していちばん遅れている教科へ渡す。同じ条件なら結果はいつも同じ */
 export function week(from = monday(today()), s = state()) {
   const D = Array.from({ length: 7 }, (_, i) => addDays(from, i)), w = weights(from <= today() && today() <= D[6] ? today() : from, s), sum = Object.values(w).reduce((a, b) => a + b, 0), got = {}; let used = 0;
   const days = D.map(d => ({ d, cap: s.off[d] || (s.set.exam && d > s.set.exam) ? 0 : +s.set.mins[at(d).getDay()] || 0, items: [] })); if (!sum) return days;
   for (const x of days) {
+    const P = aiDay(x.d, s); // Claudeと立てた計画がある日は、それを使う
+    if (P) { for (const y of P) { const it = x.items.find(i => i.id === y.s); if (it) { it.min += y.min; it.plan.push(y); } else x.items.push({ id: y.s, min: y.min, plan: [y] }); got[y.s] = (got[y.s] || 0) + y.min; used += y.min; } x.cap = P.reduce((a, y) => a + y.min, 0); x.ai = 1; continue; }
     const kinds = Math.max(1, Math.min(4, Math.round(x.cap / 45))); let left = x.cap;
     while (left >= 10) {
       const b = left < BLOCK * 1.5 ? left : BLOCK, L = Object.keys(w).filter(k => w[k] > 0), cur = Object.fromEntries(x.items.map(i => [i.id, i.min])), n = x.items.length;
@@ -52,6 +56,11 @@ export function bookToday(b, d = today()) {
 }
 /** いちばん新しい共通テスト型から何日たったか */
 const sinceMock = id => { const L = appMocks(id).filter(m => m.kind === 'ct'); return L.length ? between(L.at(-1).d, today()) : 999; };
+/** Claudeと立てた計画の課題 */
+export function planned(id, L) {
+  const o = L.map(y => { const u = UNIT[id + ':' + y.u], note = `${y.min}分${y.text && (u || y.k !== 'paper') ? '・' + y.text : ''}`; return y.k === 'rev' ? { k: 'rev', name: '復習', note, go: 'review' } : y.k === 'mock' ? { k: 'mock', name: 'アプリの模試', note, go: ENTRY[id][0][2] } : u ? { k: 'ai', name: u.name, note, go: 'u-' + u.id } : { k: 'paper', name: y.text || '紙の教材', note, go: '' }; });
+  const n = due(id); if (n && !o.some(x => x.k === 'rev')) o.push({ k: 'rev', name: `復習 ${n}件`, note: '時間があまったら', go: 'review' }); return o;
+}
 /** 教科ごとの、きょうの具体的な課題。最初の1つがおすすめ */
 export function steps(id, min, d = today()) {
   const o = [], n = due(id), u = nextUnit(id), x = missed(id)[0], w = weak(id, 6).filter(y => y.u !== x?.u), day = Math.floor(at(d) / 864e5), s = state().set, left = s.exam ? between(d, s.exam) : 9999;
@@ -63,7 +72,7 @@ export function steps(id, min, d = today()) {
   if (!o.length) o.push({ k: 'free', name: '好きな演習', note: '計画の単元はひと通り終わっています', go: 'drill' }); return o.slice(0, min >= 45 ? 3 : 2);
 }
 export function tasks(d = today()) {
-  const s = state(), x = week(monday(d)).find(y => y.d === d), T = (x?.items || []).map(i => { const sec = secOf(i.id, d), key = `${d}:${i.id}`; return { type: 'app', key, id: i.id, min: i.min, sec, n: dayOf(i.id, d).n, done: checked(key) || sec >= i.min * 48, steps: steps(i.id, i.min, d) }; });
+  const s = state(), x = week(monday(d)).find(y => y.d === d), T = (x?.items || []).map(i => { const sec = secOf(i.id, d), key = `${d}:${i.id}`; return { type: 'app', key, id: i.id, min: i.min, sec, n: dayOf(i.id, d).n, done: checked(key) || sec >= i.min * 48, ai: !!i.plan, steps: i.plan ? planned(i.id, i.plan) : steps(i.id, i.min, d) }; });
   for (const b of s.books) { const q = bookToday(b, d); if (b.done < b.total || b.log?.[d] !== undefined) T.push({ type: 'book', key: `${d}:b-${b.id}`, id: b.s, b, q, done: q.ok }); } return { off: !!s.off[d], cap: x?.cap || 0, list: T };
 }
 /** 予定。自分で入れたものに、本番と共通テストを足す */
