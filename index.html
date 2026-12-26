@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Astrolabe</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="6教科の教材アプリの入口。受験計画、現実の模試とアプリ内模試の比較、志望校の得点見こみ、学習記録のまとめ">
+<meta name="theme-color" content="#0d1138">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/astrolabe-48.png" type="image/png" sizes="48x48">
+<link rel="icon" href="icons/astrolabe.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="icons/astrolabe-apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Astrolabe">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Shippori+Mincho+B1:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="main"><div class="boot"><b>Astrolabe</b><p>星盤をひらいています</p></div></main>
+<nav id="nav" aria-label="メニュー">
+  <a href="#home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 5V2M12 7a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM7 18l10-10"/></svg>星盤</a>
+  <a href="#plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3"/></svg>計画</a>
+  <a href="#mock"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg>模試</a>
+  <a href="#goal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h12l-3 4 3 4H6"/></svg>志望校</a>
+  <a href="#stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10M3 20h18"/></svg>記録</a>
+</nav>
+<div id="toast" role="status"></div>
+<noscript><p style="padding:20px">このアプリはJavaScriptを使います。ブラウザの設定で有効にしてください。</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

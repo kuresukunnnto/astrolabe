@@ -1,0 +1,33 @@
+// 記録: 時間・定着・弱点・ふり返り
+import { $, esc, icon, head, tabs, tabOf, hm, md, form, toast } from './dom.js';
+import * as st from '../core/store.js';
+import { APPS, APP, LINES, scope, mastery, read, summary, weakAll, secOf, totalOf, streak, dayOf, appMocks } from '../core/apps.js';
+import { week } from '../core/plan.js';
+import { heat } from './chart.js';
+import { subjOpts } from './plan.js';
+const S = st.state, days = (from, n) => Array.from({ length: n }, (_, i) => st.addDays(from, i)), sum = (L, f) => L.reduce((a, x) => a + f(x), 0), on = () => APPS.filter(a => S().set.on.includes(a.id));
+export function page(main) { const t = tabOf('stats', 't'); main.innerHTML = head('記録', '6つのアプリと、紙の勉強をまとめて') + `<div class="wrap">${tabs('stats', [['t', '時間'], ['m', '星図'], ['k', '弱点'], ['r', 'ふり返り']], t)}${{ t: time, m: map, k: weakTab, r: look }[t]()}</div>`; const h = $('.heat', main); if (h) h.scrollLeft = 9999; }
+function time() {
+  const d = st.today(), W = days(st.monday(d), 7), w = sum(W, totalOf), M = days(st.addDays(d, -29), 30), q = sum(M, x => sum(APPS, a => dayOf(a.id, x).n)), P = week(), max = Math.max(3600, ...on().map(a => Math.max(sum(W, x => secOf(a.id, x)), sum(P, x => (x.items.find(i => i.id === a.id)?.min || 0) * 60))));
+  return `<section class="tiles st4"><div class="tile"><span>今週</span><b>${hm(w)}</b></div><div class="tile"><span>30日の合計</span><b>${hm(sum(M, totalOf))}</b></div><div class="tile"><span>30日に解いた数</span><b>${q}問</b></div><div class="tile"><span>連続</span><b>${streak()}日</b></div></section>
+  <section><h2>26週間</h2>${heat(d, 26, totalOf, x => totalOf(x) ? hm(totalOf(x)) : '記録なし')}</section>
+  <section><h2>今週の教科</h2><div class="kv">${on().map(a => { const r = sum(W, x => secOf(a.id, x)), p = sum(P, x => (x.items.find(i => i.id === a.id)?.min || 0)) * 60; return `<div class="s-${a.id}"><b>${a.subj}</b><div class="gb"><i style="width:${r / max * 100}%"></i>${p ? `<u style="left:${p / max * 100}%"></u>` : ''}</div><span>${hm(r)}</span></div>`; }).join('')}</div><p class="lead">縦線が今週の計画です。</p></section>
+  <section><h2>紙の勉強</h2><p>学校のワークや単語帳の時間は、ここで足せます。アプリの中の時間は自動で入ります。</p><div class="row"><button class="btn" data-tstart>${icon('clock')}いま計りはじめる</button><button class="btn" data-ladd>時間を足す・直す</button></div></section>`;
+}
+const lv = (x) => !x.tried ? 0 : x.m < .25 ? 1 : x.m < .5 ? 2 : x.m < .75 ? 3 : 4;
+function map() {
+  return `<section><p class="lead">1つの点が1つの単元です。押すと、その単元がひらきます。</p><p class="hl"><span>まだ</span>${[0, 1, 2, 3, 4].map(i => `<i class="u${i}"></i>`).join('')}<span>定着</span></p></section>${on().map(a => { const r = read(a.id), U = scope(a.id), x = summary(a.id), G = new Map(); for (const u of U) { const k = u.st === 0 ? '中学の範囲' : LINES[a.id][u.line]; if (!G.has(k)) G.set(k, []); G.get(k).push(u); } return `<section class="s-${a.id} sky"><div class="sh"><h2>${a.subj}</h2><p><b>${Math.round(x.m * 100)}%</b><small>　${x.tried}/${x.total}単元</small></p></div>${[...G].map(([k, L]) => `<div class="sk"><h3>${k}</h3><p>${L.map(u => { const m = mastery(u, r); return `<a class="u${lv(m)}" href="#a-${a.id}-u-${u.id}" title="${esc(u.name)}　${m.tried ? Math.round(m.m * 100) + '%' : 'まだ'}" aria-label="${esc(u.name)}　${m.tried ? Math.round(m.m * 100) + '%' : 'まだ'}"></a>`; }).join('')}</p></div>`).join('')}</section>`; }).join('')}`;
+}
+export const weakRow = x => `<li class="s-${x.u.app}"><a href="#a-${x.u.app}-u-${x.u.id}"><b>${esc(x.u.name)}</b><span>${APP[x.u.app].subj}　${esc(LINES[x.u.app][x.u.line] || '')}　定着${Math.round(x.m * 100)}%</span></a></li>`;
+function weakTab() { const L = weakAll(12), D = on().map(a => [a, summary(a.id).due]).filter(x => x[1]); return `<section><h2>先に固めたい単元</h2>${L.length ? `<ul class="rows">${L.map(weakRow).join('')}</ul><p class="lead">手をつけた単元のうち、定着度が低く、最近まちがえたものから並べています。</p>` : '<p class="empty">まだありません。各アプリで問題を解くと、ここに集まります。</p>'}</section>${D.length ? `<section><h2>復習の時期が来たもの</h2><ul class="rows">${D.map(([a, n]) => `<li class="s-${a.id}"><a href="#a-${a.id}-home"><b>${a.subj}　${n}件</b><span>ひらいた画面の「復習」から始められます</span></a></li>`).join('')}</ul></section>` : ''}`; }
+/** 1週間のまとめを、記録だけから書く */
+function lines(m) {
+  const D = days(m, 7), P = week(m), cap = sum(P, x => sum(x.items, i => i.min)) * 60, t = sum(D, totalOf), n = D.filter(d => totalOf(d) > 0).length, A = on().map(a => [a, sum(D, d => secOf(a.id, d)), sum(P, x => x.items.find(i => i.id === a.id)?.min || 0) * 60]), top = [...A].sort((a, b) => b[1] - a[1])[0], low = A.filter(x => x[2] >= 1800).sort((a, b) => a[1] / a[2] - b[1] / b[2])[0], K = APPS.flatMap(a => appMocks(a.id)).filter(x => x.d >= m && x.d <= D[6] && x.kind !== 'part'), o = [];
+  if (!t) return ['記録はありませんでした。']; o.push(`${n}日で${hm(t)}。${m >= st.monday(st.today()) || !S().set.start || m < st.monday(S().set.start) ? '' : `計画の${Math.round(t / Math.max(1, cap) * 100)}%です。`}`); if (top?.[1]) o.push(`いちばん長かったのは${top[0].subj}で、${hm(top[1])}。`); if (low && low[1] < low[2] * .5 && low[0] !== top[0]) o.push(`${low[0].subj}は、計画の半分に届いていません。`); for (const x of K.slice(-3)) o.push(`${APP[x.app].subj}の「${x.name}」は${Math.round(x.pct)}%。`); return o;
+}
+function look() { const m = st.monday(st.today()); return `<section><h2>週のふり返り</h2><ul class="lk">${Array.from({ length: 8 }, (_, i) => st.addDays(m, -7 * i)).filter((x, i) => !i || S().memo[x] || days(x, 7).some(d => totalOf(d) > 0)).map((x, i) => `<li><h3>${i ? md(x).replace(/\(.+/, '') + 'からの週' : '今週'}</h3><p>${lines(x).map(esc).join('<br>')}</p><textarea data-memo="${x}" rows="2" maxlength="400" aria-label="${md(x)}からの週のひとこと" placeholder="うまくいったこと、来週変えること">${esc(S().memo[x] || '')}</textarea></li>`).join('')}</ul></section>`; }
+export async function click(d) {
+  if (d.tstart !== undefined) { let s = d.tstart; if (!s) { const v = await form('時間を計る', `<label class="fd">教科<select name="s">${subjOpts()}</select></label>`, '始める'); if (!v) return true; s = v.s; } if (S().timer) st.stopTimer(); st.startTimer(s); return true; }
+  if (d.ladd !== undefined) { const v = await form('紙の勉強の時間', `<div class="two"><label class="fd">日付<input name="date" type="date" required max="${st.today()}" value="${st.today()}"></label><label class="fd">教科<select name="s">${subjOpts()}</select></label></div><label class="fd">分(減らすときはマイナス)<input name="m" type="number" required min="-900" max="900" value="30"></label>`, '入れる'); if (v && st.isDate(v.date) && v.date <= st.today()) { st.addLog(v.date, v.s, (+v.m || 0) * 60); toast('入れました'); } return true; } return false;
+}
+export function change(e) { const k = e.target.dataset.memo; if (!k) return false; if (e.target.value.trim()) S().memo[k] = e.target.value; else delete S().memo[k]; st.save(); return 'keep'; }

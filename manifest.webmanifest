@@ -1,0 +1,73 @@
+{
+ "id": "/astrolabe/",
+ "name": "Astrolabe",
+ "short_name": "Astrolabe",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0d1138",
+ "theme_color": "#0d1138",
+ "lang": "ja",
+ "icons": [
+  {
+   "src": "icons/astrolabe-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/astrolabe-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/astrolabe-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "description": "6教科の教材アプリの入口。受験計画、現実の模試とアプリ内模試の比較、志望校の得点見こみ、学習記録のまとめ",
+ "orientation": "any",
+ "categories": [
+  "education"
+ ],
+ "screenshots": [
+  {
+   "src": "icons/shot-1.png",
+   "sizes": "780x1600",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "星盤"
+  },
+  {
+   "src": "icons/shot-2.png",
+   "sizes": "780x1600",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "模試の比較"
+  },
+  {
+   "src": "icons/shot-3.png",
+   "sizes": "780x1600",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "計画"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "模試の成績を入れる",
+   "url": "./#edit-new"
+  },
+  {
+   "name": "今週の計画",
+   "url": "./#plan"
+  },
+  {
+   "name": "記録",
+   "url": "./#stats"
+  }
+ ]
+}
