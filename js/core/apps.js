@@ -52,6 +52,12 @@ export function weak(id, n = 5, now = Date.now()) {
   return scope(id).map(u => ({ u, ...mastery(u, r) })).filter(x => x.tried && x.m < .7).map(x => ({ ...x, v: 1 - x.m + Math.min(1, (w[x.u.id] || 0) * .3) })).sort((a, b) => b.v - a.v).slice(0, n);
 }
 export const weakAll = (n = 6) => state().set.on.flatMap(id => weak(id, 4)).sort((a, b) => b.v - a.v).slice(0, n);
+/** 模試の解き直しと、まちがいノートに結びつけた単元。まだ直していないものだけ、新しい順 */
+export function missed(app) {
+  const o = new Map(), add = (id, from, d) => { const u = UNIT[app + ':' + id]; if (u && !(o.get(u)?.d > d)) o.set(u, { u, from, d }); };
+  for (const m of state().mocks) for (const x of m.todo || []) if (x.s === app && x.u && !x.done) add(x.u, m.name, m.date);
+  for (const x of state().notes) if (x.s === app && x.u && x.due && x.lv < 2) add(x.u, 'まちがいノート', iso(new Date(x.t))); return [...o.values()].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+}
 /** そのアプリの計画に入っている試験日 */
 export function planOf(id) { const p = read(id)?.plan; if (!p) return null; const d = p.date || p.cfg?.exam; return d ? { date: d, done: Object.keys(obj(p.done)).length } : null; }
 export const session = id => { try { return !!localStorage.getItem(APP[id].ses); } catch { return false; } };

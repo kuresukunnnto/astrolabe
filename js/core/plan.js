@@ -1,6 +1,6 @@
 // 全教科の受験計画。本番の日・曜日ごとの時間・教科の配分から、1週間の割りふりと今日の課題を毎回計算する(画面には依存しない)
 import { state, today, at, iso, addDays, between, monday, checked } from './store.js';
-import { APPS, due, nextUnit, weak, secOf, appMocks, dayOf } from './apps.js';
+import { APPS, due, nextUnit, weak, missed, secOf, appMocks, dayOf } from './apps.js';
 import { latestReal } from './score.js';
 /** 共通テストの1日目。1月13日以降の最初の土曜日 */
 export const ctDate = y => { const d = new Date(y, 0, 13); d.setDate(13 + (6 - d.getDay() + 7) % 7); return iso(d); };
@@ -54,10 +54,11 @@ export function bookToday(b, d = today()) {
 const sinceMock = id => { const L = appMocks(id).filter(m => m.kind === 'ct'); return L.length ? between(L.at(-1).d, today()) : 999; };
 /** 教科ごとの、きょうの具体的な課題。最初の1つがおすすめ */
 export function steps(id, min, d = today()) {
-  const o = [], n = due(id), u = nextUnit(id), w = weak(id, 6), day = Math.floor(at(d) / 864e5), s = state().set, left = s.exam ? between(d, s.exam) : 9999;
+  const o = [], n = due(id), u = nextUnit(id), x = missed(id)[0], w = weak(id, 6).filter(y => y.u !== x?.u), day = Math.floor(at(d) / 864e5), s = state().set, left = s.exam ? between(d, s.exam) : 9999;
   if (min >= 60 && left < 420 && sinceMock(id) >= (left < 90 ? 7 : 21)) o.push({ k: 'mock', name: '共通テスト型の模試', note: '時間を計って、直しまでで1セット', go: { math: 'kyo', eng: 'mock-kr1', jpn: 'kt', hist: 'kt', sci: 'kyo', info: 'mock-m1' }[id] });
-  if (n) o.push({ k: 'rev', name: `復習 ${n}件`, note: 'ひらいた画面の「復習」から', go: 'home' });
-  if (u) o.push({ k: 'unit', name: u.name, note: `${u.era ? u.era + '・' : ''}新しい単元`, go: 'u-' + u.id });
+  if (n) o.push({ k: 'rev', name: `復習 ${n}件`, note: '押すと、そのまま始まります', go: 'review' });
+  if (x) o.push({ k: 'mis', name: x.u.name, note: `「${x.from}」で落とした単元`, go: 'u-' + x.u.id });
+  if (u && u !== x?.u) o.push({ k: 'unit', name: u.name, note: `${u.era ? u.era + '・' : ''}新しい単元`, go: 'u-' + u.id });
   if (w.length && (!u || day % 2 === 0)) { const x = w[day % w.length].u; o.push({ k: 'weak', name: x.name, note: '弱い単元をもう一度', go: 'u-' + x.id }); }
   if (!o.length) o.push({ k: 'free', name: '好きな演習', note: '計画の単元はひと通り終わっています', go: 'drill' }); return o.slice(0, min >= 45 ? 3 : 2);
 }
