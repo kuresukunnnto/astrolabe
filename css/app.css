@@ -149,3 +149,11 @@ body{padding:0 0 40px 92px}.framed{padding:0}#nav{inset:0 auto 0 0;width:92px;gr
 .lg1{margin-top:18px}.lg1 h3{margin:0;font-size:17px}.lg1 p{margin:2px 0 8px;font-size:15px;max-width:46em}.rec em{display:block;font-style:normal;font-size:14px;line-height:1.6;margin-top:3px}
 .ul{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;margin:2px 0 0!important}.ul a,.ul button{background:none;border:0;padding:0;min-height:38px;display:inline-flex;align-items:center;gap:5px;font:600 14px var(--body);color:var(--sub);text-decoration:underline;text-underline-offset:3px}.ul a,.ul .sg{color:var(--ink)}.ul .ic{width:16px;height:16px}
 .cl{padding:0;list-style:none}.cl li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding:10px 0 10px 12px;box-shadow:inset 3px 0 0 var(--c)}.cl span{color:var(--sub);font-size:14px;white-space:nowrap}
+/* Claudeと立てる計画 */
+.stp p{margin:0;padding:7px 0;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;line-height:1.5}
+.ck1{display:flex;align-items:center;gap:12px;margin:0 0 18px;padding:12px 14px;border:1px solid var(--au);border-radius:4px;color:var(--ink);text-decoration:none}.ck1 .ic{color:var(--gold);flex:none}.ck1 b{display:block;font:700 17px/1.45 var(--head)}.ck1 span{font-size:14px;color:var(--sub)}
+.ait{display:flex;flex-wrap:wrap;gap:0 10px;font-size:14px;color:var(--sub);margin:0 0 4px}.ait a{color:var(--ink);font-weight:700}
+.wkl .aid{font:600 12px var(--body);color:var(--gold);align-self:center;white-space:nowrap}
+.pv{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 var(--body);background:var(--wash);padding:12px 14px;max-height:340px;overflow:auto;margin:8px 0 0}
+.cks{list-style:none;padding:0;counter-reset:c}.aiw{list-style:none;padding:0;margin:12px 0}.aiw>li{border-top:1px solid var(--rule);padding:10px 0}.aiw h3{font-size:16px;margin:0 0 4px}.aiw h3 small{color:var(--sub);font:13px var(--body);margin-left:8px}.aiw p{margin:3px 0;border-left:3px solid var(--c);padding-left:10px;font-size:15px;line-height:1.6}.aiw p small{color:var(--sub)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.85}.tabs+.ck1{margin-top:18px}.set .fd+h3{margin-top:18px}

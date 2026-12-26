@@ -50,7 +50,7 @@ export const REV = id => id === 'math' ? 15 : 20;
 export function plan(mode = 'day') {
   const T = tasks().list.filter(x => x.type === 'app' && x.steps.length), on = state().set.on, L = [], rev = id => { const n = due(id); if (n) L.push({ id, k: 'rev', go: 'review', name: '復習', n: Math.min(REV(id), n) }); };
   if (mode === 'rev') { const O = [...new Set([...T.map(x => x.id), ...on])]; O.forEach(rev); return L; }
-  for (const x of T) if (!x.done) { rev(x.id); const s = x.steps.find(s => s.k !== 'rev'); if (s) L.push({ id: x.id, k: s.k, go: s.go, name: s.name, n: 0 }); } return L;
+  for (const x of T) if (!x.done) { rev(x.id); for (const s of x.steps.filter(s => s.k !== 'rev' && s.go).slice(0, x.ai ? 9 : 1)) L.push({ id: x.id, k: s.k, go: s.go, name: s.name, n: 0 }); } return L;
 }
 const mark = x => { const d = dayOf(x.id); x.n0 = d.n; x.s0 = d.sec; };
 export function start(mode) { const L = plan(mode); if (!L.length) return null; mark(L[0]); state().course = { d: today(), mode, i: 0, L }; save(); return L[0]; }
