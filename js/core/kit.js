@@ -1,7 +1,7 @@
 // 紙の勉強を助ける道具の計算: まちがいノート、過去問、出願の日程、参考書のおすすめ、カレンダー(画面には依存しない)
 import { state, today, addDays, between, put, find } from './store.js';
 import { legNow, examYear, events } from './plan.js';
-import { BOOKS } from '../data/books.js';
+import { BOOKS, UNIS } from '../data/books.js';
 
 /* ---------- まちがいノート ---------- */
 /** 次に見直すまでの日数。全部こえたら卒業 */
@@ -45,6 +45,10 @@ export const legIndex = (l = legNow()) => l ? LEG.findIndex(x => l.name.startsWi
 /** その教科の本。選んだ科目だけにしぼる */
 export const booksOf = (s, subs = state().set.subs[s] || []) => BOOKS.filter(b => b.s === s && (!b.ln || !subs.length || subs.includes(b.ln)));
 export const isNow = (b, i = legIndex()) => i >= 0 && b.leg[0] <= i && i <= b.leg[1];
+/** 志望校・受ける試験・過去問の記録に、その大学があるか。「東大」のような短い名前にも気づく */
+const SHORT = { 東京大学: '東大', 京都大学: '京大', 北海道大学: '北大', 名古屋大学: '名大', 大阪大学: '阪大', 九州大学: '九大', 一橋大学: '一橋', 早稲田大学: '早稲田', 慶應義塾大学: '慶應', 上智大学: '上智', 国際基督教大学: 'ICU', 横浜国立大学: '横国', 東京外国語大学: '東京外大', 関西学院大学: '関学', 立命館大学: '立命館', 同志社大学: '同志社' };
+export const wants = (uni, s = state()) => { const k = SHORT[uni] || uni.replace(/大学$/, '大'); return [...s.goals, ...s.apply].some(x => { const n = norm(x.name || '').replace(/慶応/g, '慶應'); return n.includes(uni) || n.startsWith(k); }); };
+export const wantUnis = () => UNIS.filter(u => wants(u.name));
 const norm = s => String(s).normalize('NFKC').replace(/[\s・、,「」]/g, '');
 /** もう教材に入っているか。手で入れた短い名前(鉄壁 など)にも気づく */
 export const owned = (b, L = state().books) => L.find(x => x.bk === b.id || (x.s === b.s && norm(x.name).length > 1 && (norm(b.name).includes(norm(x.name)) || norm(x.name).includes(norm(b.name)))));

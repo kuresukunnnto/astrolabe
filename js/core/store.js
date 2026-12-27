@@ -11,21 +11,25 @@ export const between = (a, b) => Math.round((at(b) - at(a)) / DAY);
 export const monday = s => addDays(s, -((at(s).getDay() + 6) % 7));
 export const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') && iso(at(s)) === s;
 /**
- * set: exam 本番の日 / start 計画を始めた日 / mins 曜日ごとの分(日曜から) / on 使う教科 / w 自分で決めた配分(null はおまかせ)
+ * set: exam 本番の日(第1志望の試験日があれば、いつもそれと同じ) / ctd 自分で入れた共通テストの日(空なら目安) / share 各アプリに設定を渡すか / start 計画を始めた日 / mins 曜日ごとの分(日曜から) / on 使う教科 / w 自分で決めた配分(null はおまかせ)
  *      subs 選んだ科目 / jr 中学範囲を数えるか
  */
-const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, course: null, ai: null, del: {}, saved: 0 });
+const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, ctd: '', share: 0, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, course: null, ai: null, del: {}, saved: 0 });
 const fill = j => { const f = fresh(), s = { ...f, ...j, set: { ...f.set, ...j.set } }; s.set.subs = { ...f.set.subs, ...s.set.subs }; s.est = { ...f.est, ...s.est }; if (!s.ai?.days || typeof s.ai.days !== 'object') s.ai = null; return s; };
 let S = fresh();
 export function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); S = j && j.v === 1 ? fill(j) : fresh(); } catch { S = fresh(); } return S; }
 load();
 export const state = () => S;
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { return false; } }
-export const setting = (k, v) => { S.set[k] = v; S.set.t = Date.now(); save(); };
+let hook = null; /** 保存したあとに1つだけ呼ぶ(share.js が使う) */ export const onSave = f => { hook = f; };
+export function save() { let ok = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { ok = false; } hook?.(); return ok; }
+/** 本番の日と、第1志望の試験日は同じもの。片方を変えたら、もう片方もそろえる */
+const lead = () => { const d = S.goals[0]?.date; if (d && d !== S.set.exam) { S.set.exam = d; S.set.start ||= today(); S.set.t = Date.now(); } };
+export const setting = (k, v) => { S.set[k] = v; S.set.t = Date.now(); if (k === 'exam' && S.goals[0] && v) { S.goals[0].date = v; S.goals[0].t = Date.now(); } save(); };
 let n = 0; const newId = () => Date.now().toString(36) + (n++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 /** 一覧(goals・mocks・ev・books・notes・past・apply)に1件入れる。id があれば上書き */
-export function put(list, x) { const L = S[list], i = x.id ? L.findIndex(y => y.id === x.id) : -1, y = { ...x, id: x.id || newId(), t: Date.now() }; if (i >= 0) L[i] = y; else L.push(y); save(); return y; }
-export function drop(list, id) { S[list] = S[list].filter(x => x.id !== id); S.del[id] = Date.now(); save(); }
+export function put(list, x) { const L = S[list], i = x.id ? L.findIndex(y => y.id === x.id) : -1, y = { ...x, id: x.id || newId(), t: Date.now() }; if (i >= 0) L[i] = y; else L.push(y); if (list === 'goals') lead(); save(); return y; }
+export function drop(list, id) { S[list] = S[list].filter(x => x.id !== id); S.del[id] = Date.now(); if (list === 'goals') lead(); save(); }
+export function topGoal(id) { const L = S.goals, i = L.findIndex(g => g.id === id); if (i > 0) { L.unshift(...L.splice(i, 1)); lead(); save(); } }
 export const find = (list, id) => S[list].find(x => x.id === id);
 
 // 紙の勉強の時間

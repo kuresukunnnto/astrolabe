@@ -4,28 +4,44 @@ import * as st from '../core/store.js';
 import * as kt from '../core/kit.js';
 import { APPS, APP, LINES } from '../core/apps.js';
 import { legNow } from '../core/plan.js';
-import { COVER, STAGE, CHECKED, BOOKS } from '../data/books.js';
+import { COVER, STAGE, CHECKED, BOOKS, UNIS, GROUP, PACKS } from '../data/books.js';
 import { subjOpts } from './plan.js';
 import { unitLine } from './link.js';
 const S = st.state, on = () => APPS.filter(a => S().set.on.includes(a.id)), chipS = (k, cur, all) => `<div class="chips">${all ? `<button class="chip" data-${k}="" aria-pressed="${!cur}">すべて</button>` : ''}${on().map(a => `<button class="chip s-${a.id}" data-${k}="${a.id}" aria-pressed="${a.id === cur}">${a.subj}</button>`).join('')}</div>`;
 const opts = (o, cur) => Object.entries(o).map(([k, n]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${n}</option>`).join('');
-export const TOOLS = [['books', 'book', '参考書ガイド', 'アプリと並べて使う本'], ['note', 'pen', 'まちがいノート', '紙の問題を、忘れたころに'], ['past', 'cal', '過去問', '年度と教科の表に'], ['apply', 'out', '出願と当日', '締切・費用・持ち物'], ['focus', 'clock', '集中タイマー', '25分や、本番の時間で']];
+export const TOOLS = [['books', 'book', '参考書ガイド', '参考書と過去問集'], ['note', 'pen', 'まちがいノート', '紙の問題を、忘れたころに'], ['past', 'cal', '過去問', '年度と教科の表に'], ['apply', 'out', '出願と当日', '締切・費用・持ち物'], ['focus', 'clock', '集中タイマー', '25分や、本番の時間で']];
 export const toolsHTML = () => `<ul class="kit">${TOOLS.map(([h, i, n, t]) => { const c = h === 'note' ? kt.dueNotes().length : 0; return `<li><a href="#${h}">${icon(i)}<div><b>${n}</b><span>${c ? `きょう見直す問題 ${c}件` : t}</span></div></a></li>`; }).join('')}</ul>`;
 
 /* ---------- 参考書ガイド ---------- */
-let bs = '';
+let bs = '', ug = '';
 function bookCard(b, now) {
-  const x = kt.owned(b), alt = b.or && BOOKS.find(y => y.id === b.or); return `<li class="s-${b.s}"><div class="bt">${b.core ? '<em class="cr">まずこれ</em>' : ''}${now ? '<em>いまの時期</em>' : ''}${b.todai ? '<em>東大を受けるなら</em>' : ''}</div><h4>${esc(b.name)}</h4><p class="ed">${esc(b.pub)}　${esc(b.ed)}${b.n ? `　${b.n}${esc(b.unit)}` : ''}</p><p>${esc(b.use)}</p>${alt ? `<p class="ed">「${esc(alt.name)}」と役割が重なります。1冊で十分です。</p>` : ''}<div class="row">${x ? `<span class="own">${icon('check')}教材に入っています</span>` : `<button class="btn sm" data-bkadd="${b.id}">教材に足す</button>`}<a class="btn sm gh2" href="${esc(b.url)}" target="_blank" rel="noopener">本の情報</a></div></li>`;
+  const x = kt.owned(b), alt = b.or && BOOKS.find(y => y.id === b.or); return `<li class="s-${b.s}"><div class="bt">${b.core ? '<em class="cr">まずこれ</em>' : ''}${now ? '<em>いまの時期</em>' : ''}${b.uni ? `<em>${kt.wants(b.uni) ? '志望校　' : ''}${b.uni}</em>` : ''}</div><h4>${esc(b.name)}</h4><p class="ed">${esc(b.pub)}　${esc(b.ed)}${b.n ? `　${b.n}${esc(b.unit)}` : ''}</p><p>${esc(b.use)}</p>${alt ? `<p class="ed">「${esc(alt.name)}」と役割が重なります。1冊で十分です。</p>` : ''}<div class="row">${x ? `<span class="own">${icon('check')}教材に入っています</span>` : `<button class="btn sm" data-bkadd="${b.id}">教材に足す</button>`}<a class="btn sm gh2" href="${esc(b.url)}" target="_blank" rel="noopener">${b.find ? '書名で検索' : '本の情報'}</a></div></li>`;
 }
+const list = (L, f = () => 0) => `<ul class="bk">${L.map(b => bookCard(b, f(b))).join('')}</ul>`;
+/** 多い所はたたんでおく */
+const fold = (t, L, open) => L.length ? `<details class="fo"${open ? ' open' : ''}><summary>${t}<small>${L.length}冊</small></summary>${list(L)}</details>` : '';
 export function books(main) {
-  const O = on(); if (!O.some(a => a.id === bs)) bs = O[0]?.id || 'math'; const i = kt.legIndex(), leg = legNow(), L = kt.booksOf(bs), c = COVER[bs], P = L.filter(b => kt.isNow(b, i)), act = S().books.filter(b => b.s === bs && b.done < b.total), a = APP[bs], subs = S().set.subs[bs] || [];
-  main.innerHTML = head('参考書ガイド', 'アプリで足りる所は任せて、本は必要な分だけ', true) + `<div class="wrap">${chipS('bks', bs)}
+  const O = on(), t = tabOf('books', 'b'); if (!O.some(a => a.id === bs)) bs = O[0]?.id || 'math'; const n = BOOKS.length + UNIS.length + PACKS.length;
+  main.innerHTML = head('参考書ガイド', 'アプリで足りる所は任せて、本は必要な分だけ', true) + `<div class="wrap">${tabs('books', [['b', '参考書'], ['k', '過去問']], t)}${t === 'k' ? pastBooks() : refBooks()}
+  <p class="lead">${n}点を載せています。書名・版・分量は${CHECKED}に、出版社や書店などのページで確かめました。買う前に、最新の版かどうかと、自分に読みやすいかを書店で確かめてください。過去問は、受ける年の版を選びます。どの本を選ぶかと使い方の助言は、このアプリの意見です。</p></div>`;
+}
+function refBooks() {
+  const i = kt.legIndex(), leg = legNow(), L = kt.booksOf(bs).filter(b => b.st < 3), c = COVER[bs], P = L.filter(b => kt.isNow(b, i)).sort((a, b) => (b.core || 0) - (a.core || 0) || !!a.or - !!b.or), act = S().books.filter(b => b.s === bs && b.done < b.total), a = APP[bs], subs = S().set.subs[bs] || [], rest = L.filter(b => !(leg && P.includes(b)));
+  return `${chipS('bks', bs)}
   <section class="cv s-${bs}"><div><h3>${a.name}で足りる所</h3><p>${c.app}</p></div><div><h3>本が要る所</h3><p>${c.book}</p></div></section>
   ${act.length >= 3 ? `<section class="note"><p>${a.subj}の進行中の教材が${act.length}冊あります。新しい本を足す前に、1冊終わらせるのがおすすめです。</p></section>` : ''}
-  ${leg ? `<section><h2>いまの時期の本</h2>${P.length ? `<ul class="bk">${P.map(b => bookCard(b, 1)).join('')}</ul>` : `<p class="empty">「${esc(leg.name)}」の時期は、${a.subj}の本を足さなくて大丈夫です。${a.name}と学校の教科書で進めましょう。</p>`}</section>` : '<p class="lead">本番の日を<a href="#setup">設定</a>すると、いまの時期に合う本が先に出ます。</p>'}
-  ${STAGE.map((n, k) => { const M = L.filter(b => b.st === k && !(leg && P.includes(b))); return M.length ? `<section><h2>${n}</h2><ul class="bk">${M.map(b => bookCard(b, 0)).join('')}</ul></section>` : ''; }).join('')}
-  ${LINES[bs] && ['hist', 'sci'].includes(bs) && !subs.length ? '<p class="lead"><a href="#setup">設定</a>で受ける科目を選ぶと、その科目の本だけになります。</p>' : ''}
-  <p class="lead">書名・版・分量は${CHECKED}に、出版社や書店などのページで確かめました。買う前に、最新の版かどうかと、自分に読みやすいかを書店で確かめてください。過去問は、受ける年の版を選びます。どの本を選ぶかと使い方の助言は、このアプリの意見です。</p></div>`;
+  ${leg ? `<section><h2>いまの時期の本</h2>${P.length ? `${P.length > 3 ? '<p class="lead">全部は要りません。「まずこれ」から1〜2冊を選んでください。</p>' : ''}${list(P, () => 1)}` : `<p class="empty">「${esc(leg.name)}」の時期は、${a.subj}の本を足さなくて大丈夫です。${a.name}と学校の教科書で進めましょう。</p>`}</section>` : '<p class="lead">本番の日を<a href="#setup">設定</a>すると、いまの時期に合う本が先に出ます。</p>'}
+  <section>${leg && rest.length ? '<h2>ほかの本</h2>' : ''}${[0, 1, 2].map(k => fold(STAGE[k], rest.filter(b => b.st === k), !leg)).join('')}</section>
+  ${LINES[bs] && ['hist', 'sci'].includes(bs) && !subs.length ? '<p class="lead"><a href="#setup">設定</a>で受ける科目を選ぶと、その科目の本だけになります。</p>' : ''}`;
+}
+const uniRow = u => `<li><div><b>${esc(u.name)}</b><span>${esc(u.how)}　<bdi class="nw">${esc(u.ed)}</bdi></span></div><button class="btn sm" data-pxu="${esc(u.name)}">結果を入れる</button><a class="ib" href="${esc(u.url)}" target="_blank" rel="noopener" aria-label="${esc(u.name)}の赤本の情報">${icon('out')}</a></li>`;
+function pastBooks() {
+  const L = kt.booksOf(bs).filter(b => b.st === 3), W = kt.wantUnis(), ct = L.filter(b => b.k === 'ct'), ym = L.filter(b => b.k === 'ym'), un = L.filter(b => b.k === 'un'), mine = un.filter(b => kt.wants(b.uni)), other = un.filter(b => !mine.includes(b)), U = UNIS.filter(u => u.g === (ug || 'kyu'));
+  return `${W.length ? `<section><h2>志望校の赤本</h2><ul class="nl un">${W.map(uniRow).join('')}</ul></section>` : '<p class="lead"><a href="#goal">志望校</a>を入れると、その大学の過去問が先に出ます。</p>'}
+  <section><h2>教科ごとの過去問</h2>${chipS('bks', bs)}${mine.length ? `<h3 class="pu">志望校の${APP[bs].subj}</h3>${list(mine)}` : ''}${fold('共通テストの過去問', ct, 1)}${fold('共通テストの予想問題', ym)}${fold(mine.length ? 'ほかの大学の科目別' : '大学の科目別', other)}</section>
+  <section><h2>全教科がそろう予想問題</h2><ul class="nl un">${PACKS.map(p => `<li><div><b>${esc(p[0])}</b><span>${esc(p[2])}　${esc(p[1])}　${esc(p[3])}</span></div><a class="ib" href="${esc(p[4])}" target="_blank" rel="noopener" aria-label="${esc(p[0])}の情報">${icon('out')}</a></li>`).join('')}</ul></section>
+  <section><h2>大学ごとの赤本</h2><p class="lead">教学社の「大学赤本シリーズ」から、文系で受ける人に関わるものを載せています。ここにない大学も、赤本のサイトでさがせます。</p><div class="chips">${Object.entries(GROUP).map(([k, n]) => `<button class="chip" data-ug="${k}" aria-pressed="${k === (ug || 'kyu')}">${n}</button>`).join('')}</div><ul class="nl un">${U.map(uniRow).join('')}</ul></section>
+  <section class="why"><h3>使う順番</h3><p>まず、志望校の最新の1年分を早めに見て、形と長さを知ります。そのあとは古い年から解き、直近の2年分は直前の力試しに残します。予想問題は、過去問を解き終えてから足せば十分です。解いた結果は<a href="#past">過去問の表</a>に残せます。</p></section>`;
 }
 
 /* ---------- まちがいノート ---------- */
@@ -48,12 +64,12 @@ async function editNote(id) {
 /* ---------- 過去問 ---------- */
 export function past(main) {
   const T = kt.pastTable(), L = [...S().past].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.t - a.t);
-  main.innerHTML = head('過去問', '解いた年度と得点率を、表でひと目に', true) + `<div class="wrap"><section><div class="sh"><h2>記録</h2><button class="btn pri sm" data-pxadd>${icon('plus')}結果を入れる</button></div>${T.length ? T.map(g => `<h3 class="pu">${esc(g.uni)}</h3><div class="scroll"><table class="tb"><thead><tr><th>年度</th>${g.subs.map(s => `<th>${APP[s].subj}</th>`).join('')}</tr></thead><tbody>${g.years.map(([y, r]) => `<tr><th>${esc(y)}</th>${g.subs.map(s => { const c = r[s]; return `<td>${c ? `<b>${Math.round(c.pct)}%</b>${c.n > 1 ? `<small> ${c.n}回目</small>` : ''}` : '<small>まだ</small>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`).join('') : '<p class="empty">過去問を解いたら、大学・年度・得点を入れてください。どの年のどの教科がまだかが、表で分かります。</p>'}</section>
+  main.innerHTML = head('過去問', '解いた年度と得点率を、表でひと目に', true) + `<div class="wrap"><a class="nb" href="#books" data-tab="books|k">${icon('book')}<span>過去問集をさがす</span></a><section><div class="sh"><h2>記録</h2><button class="btn pri sm" data-pxadd>${icon('plus')}結果を入れる</button></div>${T.length ? T.map(g => `<h3 class="pu">${esc(g.uni)}</h3><div class="scroll"><table class="tb"><thead><tr><th>年度</th>${g.subs.map(s => `<th>${APP[s].subj}</th>`).join('')}</tr></thead><tbody>${g.years.map(([y, r]) => `<tr><th>${esc(y)}</th>${g.subs.map(s => { const c = r[s]; return `<td>${c ? `<b>${Math.round(c.pct)}%</b>${c.n > 1 ? `<small> ${c.n}回目</small>` : ''}` : '<small>まだ</small>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`).join('') : '<p class="empty">過去問を解いたら、大学・年度・得点を入れてください。どの年のどの教科がまだかが、表で分かります。</p>'}</section>
   ${L.length ? `<section><h2>解いた順</h2><ul class="nl">${L.slice(0, 40).map(x => `<li class="s-${x.s}"><div><b>${esc(x.uni)} ${esc(x.year)}年度　${APP[x.s].subj}</b><span>${md(x.date)}　${x.score}/${x.max}点${x.min ? `　${x.min}分` : ''}${x.memo ? `　${esc(x.memo)}` : ''}</span></div><button class="ib" data-pxed="${x.id}" aria-label="直す">${icon('pen')}</button></li>`).join('')}</ul></section>` : ''}
   <section class="why"><h3>使う順番</h3><p>最新の2年分は、直前の力試しに残しておきます。古い年から始めて、落とした問題は<a href="#note">まちがいノート</a>へ。2回目は、2週間以上あけると覚えた答えに引っぱられにくくなります。</p></section></div>`;
 }
-async function editPast(id) {
-  const l = S().past.at(-1), x = id ? st.find('past', id) : { uni: l?.uni || S().goals[0]?.name || '', year: '', s: l?.s, score: '', max: l?.max || 100, min: '', date: st.today(), memo: '' }, U = [...new Set(['共通テスト', ...S().goals.map(g => g.name), ...S().past.map(p => p.uni)])];
+async function editPast(id, uni) {
+  const l = S().past.at(-1), x = id ? st.find('past', id) : { uni: uni || l?.uni || S().goals[0]?.name || '', year: '', s: l?.s, score: '', max: l?.max || 100, min: '', date: st.today(), memo: '' }, U = [...new Set(['共通テスト', ...S().goals.map(g => g.name), ...S().past.map(p => p.uni)])];
   const v = await form(id ? '過去問を直す' : '過去問の結果', `<label class="fd">大学・試験<input name="uni" required maxlength="40" list="pxu" value="${esc(x.uni)}"></label><datalist id="pxu">${U.map(n => `<option value="${esc(n)}">`).join('')}</datalist><div class="two"><label class="fd">年度<input name="year" type="number" required min="1980" max="2100" value="${esc(x.year)}" placeholder="2024"></label><label class="fd">教科<select name="s">${subjOpts(x.s, true)}</select></label><label class="fd">得点<input name="score" type="number" required min="0" max="9999" step="any" value="${esc(x.score)}"></label><label class="fd">満点<input name="max" type="number" required min="1" max="9999" step="any" value="${esc(x.max)}"></label><label class="fd">解いた日<input name="date" type="date" required value="${x.date}"></label><label class="fd">かかった分<input name="min" type="number" min="0" max="600" value="${esc(x.min)}"></label></div><label class="fd">ひとこと<input name="memo" maxlength="60" value="${esc(x.memo || '')}"></label>${id ? '<label class="ck"><input type="checkbox" name="del">この記録を消す</label>' : ''}`);
   if (!v) return; if (v.del) { st.drop('past', id); toast('消しました'); return; } if (!(+v.max > 0) || +v.score > +v.max) { toast('得点が満点をこえているので、保存しませんでした'); return; } st.put('past', { ...x, uni: v.uni.trim() || '過去問', year: v.year, s: v.s, score: +v.score, max: +v.max, min: +v.min || '', date: st.isDate(v.date) ? v.date : st.today(), memo: v.memo.trim() }); toast('保存しました');
 }
@@ -105,6 +121,7 @@ export async function click(d) {
   }
   if (d.ntadd !== undefined) { await editNote(); return true; } if (d.nted) { await editNote(d.nted); return true; }
   if (d.ntok || d.ntno) { const x = kt.review(d.ntok || d.ntno, !!d.ntok); if (x) toast(x.due ? `次は${md(x.due)}です` : '卒業しました'); return true; }
+  if (d.ug) { ug = d.ug; return true; } if (d.pxu) { await editPast('', d.pxu); return true; }
   if (d.pxadd !== undefined) { await editPast(); return true; } if (d.pxed) { await editPast(d.pxed); return true; }
   if (d.apadd !== undefined) { await editApply(); return true; } if (d.aped) { await editApply(d.aped); return true; }
   if (d.apst) { const [id, k] = d.apst.split('|'), x = st.find('apply', id); if (x) st.put('apply', { ...x, [k]: !x[k] }); return true; }
