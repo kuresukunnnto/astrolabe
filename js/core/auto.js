@@ -13,7 +13,7 @@ export const FORM = {
   sotsu: ['卒業した(浪人など)', '1日を受験勉強に使える', [], 180, 540, 0],
   chu: ['中学生', '高校に入る前から準備する', [1, 2, 3, 4, 5], 120, 360, 0],
 };
-const blank = () => ({ kind: '', src: 'mock', hs: 0, pos: 0, all: 0, sub: {}, mt: '', cls: [1, 2, 3, 4, 5], a: 180, b: 480, rep: 0, on: 0, hand: 0, was: null });
+const blank = () => ({ kind: '', src: 'mock', hs: 0, pos: 0, all: 0, sub: {}, mt: '', cls: [1, 2, 3, 4, 5], a: 180, b: 480, rep: 0, on: 0, hand: 0, was: null, d0: '', q: {} });
 export const me = (s = state()) => ({ ...blank(), ...s.set.me });
 export function setMe(x) { const s = state(); s.set.me = { ...me(s), ...x }; s.set.t = Date.now(); refresh(); save(); }
 export const setKind = k => { const f = FORM[k]; if (f) setMe({ kind: k, cls: [...f[2]], a: f[3], b: f[4], rep: f[5], ...(me().all || me().hs || Object.keys(me().sub).length ? {} : { src: k === 'zen' || k === 'chu' ? 'hs' : 'mock' }) }); };
@@ -46,6 +46,7 @@ export function adj(id, s = state()) {
   if (p === 0) return [-2, '志望校の配点に入っていない'];
   if (gap !== null) { if (gap >= 15) { v += 2; why.push(`目標まで${r1(gap)}`); } else if (gap >= 7) { v++; why.push(`目標まで${r1(gap)}`); } else if (gap <= 0) { v--; why.push('目標に届いている'); } if (gap - avg >= 4) { v++; why.push('ほかの教科より差が大きい'); } }
   else if (avg >= 8 && ['math', 'eng'].includes(id)) { v++; why.push('伸びるまでに時間がかかる'); }
+  const x = ask(s).str?.[id]; if (x === -1) { v++; why.push('苦手と答えた'); } else if (x === 1 && !d) { v--; why.push('得意と答えた'); }
   if (p !== null && p >= .25) { v++; why.push('配点が大きい'); } return [v, why.join('・')];
 }
 const r1 = x => Math.round(x * 10) / 10, r10 = x => Math.round(x / 10) * 10;
@@ -55,20 +56,22 @@ export function load(left, gap) { const b = left > 900 ? .3 : left > 540 ? .4 : 
 export function build(s = state()) {
   const g = s.goals[0], m = me(s), n = now(s), t = target(g), need = [!g && 'goal', !s.set.exam && 'exam', !m.kind && 'kind', !n && 'now', g && !t && 'target'].filter(Boolean); if (need.length) return { need };
   const left = Math.max(1, between(today(), s.set.exam)), gap = r1(t.dev - n.dev), k = load(left, gap), free = 7 - m.cls.length, rep = free ? m.rep / free : 0;
-  const mins = Array.from({ length: 7 }, (_, d) => { const c = m.cls.includes(d), cap = Math.max(0, (c ? m.a : m.b) - (c ? 0 : rep)); return cap ? Math.max(Math.min(cap, 20), r10(cap * k)) : 0; }), week = mins.reduce((a, b) => a + b, 0);
+  const want = (c, x) => Math.max(0, (c ? m.a : m.b) - (c ? 0 : rep) - (ask(s).act?.includes(x) ? +ask(s).actm || 0 : 0)), ceil = d => Math.max(0, Math.floor(Math.min(fits(d, s), ramp(d, s)) / 10) * 10);
+  const mins = Array.from({ length: 7 }, (_, d) => { const c = m.cls.includes(d), cap = want(c, d); return cap && ask(s).rest !== d ? Math.min(Math.max(Math.min(cap, 20), r10(cap * k)), ceil(d)) : 0; }), week = mins.reduce((a, b) => a + b, 0);
+  const goal = mins.map((v, d) => { const cap = want(m.cls.includes(d), d); return v && Math.min(Math.max(Math.min(cap, 20), r10(cap * k)), Math.floor(fits(d, s) / 10) * 10); }); // 慣れたあとの時間
   const pace = r1(gap / Math.max(.25, left / 365)), hard = gap <= 0 ? 0 : pace <= 4 ? 1 : pace <= 8 ? 2 : pace <= 14 ? 3 : 4;
-  return { need, g, n, t, gap, left, k, mins, week, total: Math.round(week * left / 7 / 60), pace, hard, full: Math.round(week / Math.max(1, m.cls.length * m.a + free * m.b - (free ? m.rep : 0)) * 100) };
+  return { need, g, n, t, gap, left, k, mins, goal, week, total: Math.round(week * left / 7 / 60), pace, hard, full: Math.round(week / Math.max(1, m.cls.length * m.a + free * m.b - (free ? m.rep : 0)) * 100) };
 }
 export const HARD = ['目標に届いています', '無理のないペース', 'しっかり続けるペース', 'きつめのペース', 'かなり厳しいペース'];
 /** その日までに届いていたい偏差値。本番までの道のりの9割の所で、目標に着くように引く */
 export function aim(d, s = state()) { const n = now(s), t = target(s.goals[0]), e = s.set.exam; if (!n || !t || !e || t.dev <= n.dev) return null; const f = Math.max(0, Math.min(1, between(n.date, d) / Math.max(1, between(n.date, e) * .9))); return Math.round(n.dev + (t.dev - n.dev) * f); }
 /** 自動のときは、成績や残り日数が変わるたびに1日の時間を組み直す */
 export function refresh(s = state()) { const m = me(s); if (!m.on || m.hand) return false; const p = build(s); if (p.need.length || JSON.stringify(p.mins) === JSON.stringify(s.set.mins)) return false; s.set.mins = p.mins; save(); return true; }
-export function start() { const s = state(), m = me(s); if (build(s).need.length) return false; const was = m.on ? m.was : { mins: [...s.set.mins], w: s.set.w }; s.set.w = null; s.set.start ||= today(); setMe({ on: 1, hand: 0, was }); return true; }
+export function start() { const s = state(), m = me(s); if (build(s).need.length) return false; const was = m.on ? m.was : { mins: [...s.set.mins], w: s.set.w }; s.set.w = null; s.set.start ||= today(); setMe({ on: 1, hand: 0, was, d0: m.on && m.d0 || today() }); return true; }
 export function stop() { const s = state(), w = me(s).was; if (w) { s.set.mins = [...w.mins]; s.set.w = w.w; } setMe({ on: 0, hand: 0, was: null }); }
 export const active = (s = state()) => !!me(s).on;
 /** 自動のときの、その教科の到達度。わからなければ null */
-export const level = (id, s = state()) => { if (!active(s)) return null; const n = now(s); return n ? lvOf(n.sub[id] || n.dev) : null; };
+export const level = (id, s = state()) => { if (!active(s)) return null; const n = now(s); return n ? levelOf(id, n, s) : null; };
 /** 到達度ごとの、教科の進め方 */
 export const HOW = {
   math: ['中学の総点検から数I・Aの基本例題へ', '例題を自力で解けるまで戻り、標準の型を増やす', '標準の型を時間を計って。共テ型も混ぜる', '発展の型と二次の大問'],
@@ -78,6 +81,69 @@ export const HOW = {
   sci: ['中学理科の弱い単元', '基礎科目の単元を1周', '共テ型の大問', '満点ねらいの問題'],
   info: ['情報の言葉としくみ', '4分野を1周', '第3問・第4問の練習', '60分の通し'],
 };
+/* ---------- くわしく聞いた答え ---------- */
+/**
+ * me.q: na/nb いまの勉強時間(用事のある日・ない日) / sa/sb 始められる時刻 / end 終える時刻 / act 部活や塾の曜日 / actm その分 / rest 休む曜日(-1 はなし)
+ * len 集中が続く分 / mix 1日の教科数 few・mid・many / best 頭が動く時間 am・pm / str 教科ごとの得意(1)・ふつう(0)・苦手(-1) / prog 教科ごとの進み具合 0〜3 / spd 進む速さ / worry 困っていること / test 定期テストも大事か / wish ひとこと
+ */
+export const ask = (s = state()) => s.set.me?.q || {};
+export const setAsk = x => setMe({ q: { ...ask(), ...x } });
+export const PROG = ['これから', '習っている途中', 'ひと通り終わった', '入試の演習に入った'];
+export const SPD = { slow: ['じっくり', 1.35], mid: ['ふつう', 1], fast: ['速い', .75] };
+/** 困っていること [名前, 計画での扱い] */
+export const WORRY = {
+  start: ['何からやればいいかわからない', '毎日の課題を、上から順にやれば進む形で出します。迷ったら、時間割の1つめだけ始めてください。'],
+  keep: ['続かない', '増やす速さを半分にしました。できない日があっても、次の日にたまらない組み方です。'],
+  time: ['時間が足りない', '復習と新しい単元だけにしぼります。移動時間は、単語と一問一答に回すのがおすすめです。'],
+  forget: ['覚えてもすぐ忘れる', '復習を、時間の3割に増やしました。新しい単元より先に入れています。'],
+  score: ['勉強しても点が伸びない', '模試で落とした単元を先に出します。成績を入れるときに「解き直す問題」も入れてください。'],
+  slip: ['ケアレスミスが多い', '「模試」でまちがいの原因を記録し、同じ型を次の週にもう一度解きます。'],
+  phone: ['スマホを見てしまう', '集中タイマーを使い、区切りの長さを短めから始めるのがおすすめです。'],
+};
+const hmin = t => { const m = /^(\d\d?):(\d\d)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+export const clockOf = n => `${Math.floor(n / 60) % 24}:${String(n % 60).padStart(2, '0')}`;
+export const blockOf = (s = state()) => active(s) && +ask(s).len || 30;
+const MEAL = [[720, 780], [1140, 1200]], REST = 10;
+/** その日に勉強できる時間帯 [始まり, 終わり](0時からの分)。時刻を聞いていなければ null */
+export function windowOf(wd, s = state()) {
+  const q = ask(s), a = hmin(me(s).cls.includes(wd) ? q.sa : q.sb); let b = hmin(q.end); if (a === null || b === null) return null; if (b <= a) b += 1440;
+  return [Math.min(b, a + (q.act?.includes(wd) ? +q.actm || 0 : 0)), b];
+}
+/** 時刻を割り当てる。L は [{ min, … }]。食事の時間を空け、集中が続く長さごとに10分休む。入りきらない分は over */
+export function place(L, wd, s = state()) {
+  const w = windowOf(wd, s), B = blockOf(s), out = []; let t = w ? w[0] : 0, run = 0, over = 0;
+  for (const x of L) { let left = x.min; while (left > 0) {
+    if (!w) { out.push({ ...x, from: null, to: null }); break; }
+    if (B - run < 10) { t += REST; run = 0; } for (const [p, q] of MEAL) if (t >= p && t < q) { t = q; run = 0; }
+    const meal = MEAL.find(([p]) => p > t)?.[0] ?? 9999; let b = Math.min(left, B - run); if (left - b < 10) b = left; // 端の数分は、休けいで切らない
+    if (t + b > meal) { b = meal - t; if (b < 10) { t = meal; continue; } } if (t + b > w[1]) b = w[1] - t; if (b < 5) { over += left; break; }
+    const y = out.at(-1), same = y && y.src === x && y.to === t; if (same) { y.min += b; y.to += b; } else out.push({ ...x, min: b, from: t, to: t + b, src: x }); t += b; run += b; left -= b;
+  } } return { out, over };
+}
+/** 時間帯に入る最大の分 */
+export const fits = (wd, s = state()) => windowOf(wd, s) ? place([{ min: 1440 }], wd, s).out.reduce((a, x) => a + x.min, 0) : 1440;
+/** いまの勉強時間から、少しずつ増やす。計画を始めてからの週の数で、その日の上限が上がる */
+export function ramp(wd, s = state(), d = today()) { const q = ask(s), c = me(s).cls.includes(wd), n = c ? q.na : q.nb; if (n == null) return 9999; const w = Math.max(0, Math.floor(between(me(s).d0 || d, d) / 7)), k = q.worry?.includes('keep') ? .5 : 1; return +n + (c ? 20 : 40) + Math.floor((c ? 15 : 30) * k * w); }
+/** 復習に回す割合 */
+export const revOf = (s = state()) => ask(s).worry?.includes('forget') ? .3 : .2;
+/** 進み具合の答えに合わせて、単元を始める段階 */
+export const from = (id, s = state()) => { const p = active(s) ? ask(s).prog?.[id] : null; return p == null ? 0 : ['eng', 'jpn'].includes(id) ? p : Math.min(1, p); };
+/** 教科ごとの到達度。偏差値がない教科は、進み具合の答えで直す */
+export function levelOf(id, n, s = state()) { const d = n.sub[id], l = lvOf(d || n.dev), p = ask(s).prog?.[id]; return d || p == null ? l : Math.max(l - 1, Math.min(l + 1, p)); }
+/** 大事にするテストが近いとき、その予定 */
+export const testNear = (d = today(), s = state()) => active(s) && ask(s).test ? s.ev.filter(e => e.kind === 'test' && e.date >= d && between(d, e.date) <= 10).sort((a, b) => a.date < b.date ? -1 : 1)[0] || null : null;
+/** 答えの一覧 [問い, 答え]。相談の文にも使う */
+export function answers(s = state()) {
+  const q = ask(s), W = '日月火水木金土', T = Object.fromEntries(APPS.map(a => [a.id, a.subj])), on = s.set.on, by = (o, v) => on.filter(k => o?.[k] === v).map(k => T[k]).join('・'), cls = me(s).cls.length > 0;
+  return [
+    q.nb != null && ['いまの勉強時間', cls ? `用事のある日 ${q.na ?? 0}分、ない日 ${q.nb}分` : `1日 ${q.nb}分`],
+    q.end && ['勉強できる時刻', `${cls && q.sa ? `用事のある日 ${q.sa}から、` : ''}${q.sb ? `ない日 ${q.sb}から、` : ''}${q.end}まで`],
+    q.act && ['部活・塾・バイト', q.act.length ? `${[...q.act].sort().map(d => W[d]).join('・')}に${q.actm || 0}分` : 'なし'],
+    q.rest != null && ['休む曜日', q.rest < 0 ? '決めない' : W[q.rest] + '曜日'], q.len && ['集中が続く長さ', `${q.len}分`], q.mix && ['1日の教科', { few: '少なく、深く', mid: 'ふつう', many: '多く、少しずつ' }[q.mix]], q.best && ['頭が動く時間', q.best === 'am' ? '始めのほう' : 'あとのほう'],
+    q.str && ['得意と苦手', [by(q.str, 1) && `得意 ${by(q.str, 1)}`, by(q.str, -1) && `苦手 ${by(q.str, -1)}`].filter(Boolean).join('、') || 'とくになし'],
+    q.prog && ['進み具合', on.filter(k => q.prog[k] != null).map(k => `${T[k]} ${PROG[q.prog[k]]}`).join('、')], q.spd && ['進む速さ', SPD[q.spd][0]], q.worry && ['困っていること', q.worry.map(k => WORRY[k][0]).join('、') || 'とくになし'], q.test != null && ['定期テスト', q.test ? '大事にする(10日前から範囲を入れる)' : '受験勉強を優先'], q.wish && ['ひとこと', q.wish],
+  ].filter(x => x && x[1]);
+}
 /** 学校の形ごとの進め方 [見出し, 説明] */
 export const TIPS = {
   zen: [['授業を土台にする', '授業の範囲をその週のうちに片づけると、受験勉強と二重になりません。'], ['休みの日に模試型を', 'まとまった時間のいる通しの演習は、休みの日に置きます。']],

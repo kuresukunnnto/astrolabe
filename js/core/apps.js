@@ -41,10 +41,14 @@ export function summary(id) {
   return { has: !!r, today: dayOf(id), due: due(id), m: us.length ? M.reduce((a, x) => a + x.m, 0) / us.length : 0, tried: M.filter(x => x.tried).length, total: us.length, last: days.at(-1) || '' };
 }
 /** つぎに進む単元。やさしい段階から、分野がかたよらないように選ぶ */
-export function nextUnit(id) {
-  const r = read(id), done = obj(r?.plan?.done), L = scope(id).map(u => ({ u, open: !mastery(u, r).tried && !done['u:' + u.id] })), left = L.filter(x => x.open); if (!left.length) return null;
-  const st = Math.min(...left.map(x => x.u.st)), P = L.filter(x => x.u.st === st), rate = {}; for (const { u, open } of P) { const q = rate[u.line] ||= [0, 0]; q[1]++; if (!open) q[0]++; }
-  return left.filter(x => x.u.st === st).sort((a, b) => rate[a.u.line][0] / rate[a.u.line][1] - rate[b.u.line][0] / rate[b.u.line][1])[0].u;
+export const nextUnit = (id, base = 0) => nextUnits(id, 1, base)[0] || null;
+/** つぎに進む単元を n 個。base より前の段階は、残りがほかにないときだけ出す */
+export function nextUnits(id, n = 1, base = 0) {
+  const r = read(id), done = obj(r?.plan?.done), all = scope(id).map(u => ({ u, open: !mastery(u, r).tried && !done['u:' + u.id] })), hi = all.filter(x => x.u.st >= base), L = hi.some(x => x.open) ? hi : all, o = [];
+  while (o.length < n) {
+    const left = L.filter(x => x.open); if (!left.length) break; const st = Math.min(...left.map(x => x.u.st)), rate = {}; for (const { u, open } of L) if (u.st === st) { const q = rate[u.line] ||= [0, 0]; q[1]++; if (!open) q[0]++; }
+    const x = left.filter(x => x.u.st === st).sort((a, b) => rate[a.u.line][0] / rate[a.u.line][1] - rate[b.u.line][0] / rate[b.u.line][1])[0]; x.open = false; o.push(x.u);
+  } return o;
 }
 /** 弱い単元。手をつけたのに定着していないものを、まちがいの記録の新しさも見て並べる */
 export function weak(id, n = 5, now = Date.now()) {
