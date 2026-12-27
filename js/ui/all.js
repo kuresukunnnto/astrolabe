@@ -34,7 +34,8 @@ export function page(main) {
   <section><h2>教科と科目</h2><div class="chips">${APPS.map(a => `<button class="chip s-${a.id}" data-on="${a.id}" aria-pressed="${s.on.includes(a.id)}">${a.subj}</button>`).join('')}</div>${[['hist', '地歴公民で受ける科目'], ['sci', '理科基礎で受ける科目']].filter(([k]) => s.on.includes(k)).map(([k, n]) => `<h3>${n}</h3><div class="chips">${Object.entries(LINES[k]).filter(([l]) => !(k === 'sci' && l === 'j')).map(([l, x]) => `<button class="chip s-${k}" data-sub="${k}|${l}" aria-pressed="${s.subs[k].includes(l)}">${x}</button>`).join('')}</div>`).join('')}</section>
   <section class="alb"><h2>6つのアプリ</h2><button class="btn pri" data-alset${ready ? '' : ' disabled'}>${j ? 'もう一度、全部にそろえる' : 'この内容で、全部に設定する'}</button><p class="lead">${!ready ? '受ける年を選ぶと押せます。' : j ? 'ここや志望校の画面で変えた内容は、自動で6つのアプリにも入ります。' : '一度押すと、そのあとは変えるたびに自動で入ります。'}</p>
     <ul class="als">${APPS.map(a => { const [k, t] = share.status(a.id, j), d = share.dateFor(a.id, j); return `<li class="s-${a.id} ${k}"><b>${a.full}</b><span>${t}</span>${d && k !== 'no' ? `<em>${d === j.ct && j.ct !== j.exam ? '共テ' : '本番'} ${ymd(d)}</em>` : ''}</li>`; }).join('')}</ul>
-    <p class="lead">変わるのは、各アプリの計画の試験日・試験の名前・科目だけです。学習記録と、計画の進み具合は消えません。計画がまだないアプリには、開いたときに計画を作ります。アプリの側で「もとに戻す」こともできます。</p></section></div>`;
+    <p class="lead">変わるのは、各アプリの計画の試験日・試験の名前・科目だけです。学習記録と、計画の進み具合は消えません。計画がまだないアプリには、開いたときに計画を作ります。アプリの側で「もとに戻す」こともできます。</p></section>
+  <section><h2>つぎに</h2><p>いまの偏差値と学校の形を入れると、志望校との差から、時間と配分を自動で決めます。</p><a class="btn" href="#auto">学力からプランを組む</a></section></div>`;
   $('#alq').oninput = e => { q = e.target.value; $('#alr').innerHTML = hitHTML(); };
 }
 const need = d => { if (!st.isDate(d) || d <= st.today()) { toast('あしたより後の日を選んでください'); return false; } return true; };

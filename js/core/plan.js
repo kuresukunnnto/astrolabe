@@ -2,6 +2,7 @@
 import { state, today, at, iso, addDays, between, monday, checked } from './store.js';
 import { APPS, UNIT, ENTRY, due, nextUnit, weak, missed, secOf, appMocks, dayOf } from './apps.js';
 import { latestReal } from './score.js';
+import * as auto from './auto.js';
 /** 共通テストの1日目。1月13日以降の最初の土曜日 */
 export const ctDate = y => { const d = new Date(y, 0, 13); d.setDate(13 + (6 - d.getDay() + 7) % 7); return iso(d); };
 /** 受験の年(1〜3月に受ける年)。4月以降の日付なら次の年 */
@@ -20,6 +21,7 @@ export function legs(set = state().set) {
     ['共通テスト直前', addDays(ct, 1), '全科目を、本番と同じ時間で回す時期です。', { math: 3, eng: 3, jpn: 3, hist: 3, sci: 3, info: 3 }, { math: '共テ型を70分で', eng: 'リーディングとリスニングを交互に', jpn: '時間配分を固める', hist: '共テ型と、まちがいの単元', sci: '2科目60分で', info: '60分で通す' }],
     ['二次直前', set.exam, '志望校の過去問と、書いた答案の直しにしぼります。', { math: 4, eng: 4, jpn: 3, hist: 4, sci: 0, info: 0 }, { math: '過去問と、解けなかった型', eng: '過去問と、英作文の型', jpn: '過去問と、記述の直し', hist: '過去問と、書けなかったテーマ' }],
   ].filter(x => set.ct || !x[0].startsWith('共通'));
+  if (['kou', 'sotsu'].includes(set.me?.kind)) for (const x of L) { x[0] = x[0].replace(/^高[123] /, ''); x[2] = x[2].replace('高2の終わりに、', ''); } // 学年で数えない人
   if (!set.ct) L.at(-1)[0] = '本番直前'; const o = []; let from = '';
   for (const [name, end, aim, w, tip] of L) { const e = end > set.exam ? set.exam : end; if (from && e < from) continue; o.push({ name, from, to: e, aim, w, tip }); from = addDays(e, 1); if (e === set.exam) break; }
   if (o.at(-1).to < set.exam) o.at(-1).to = set.exam; return o;
@@ -28,7 +30,8 @@ export const legNow = (d = today(), set = state().set) => { const L = legs(set);
 /** 教科の配分。自分で決めていなければ、いまの区間の重みに、模試でへこんでいる教科を足す */
 export function weights(d = today(), s = state()) {
   const base = s.set.w || legNow(d, s.set)?.w || { math: 3, eng: 3, jpn: 2, hist: 2, sci: 1, info: 1 }, o = Object.fromEntries(APPS.map(a => [a.id, s.set.on.includes(a.id) ? base[a.id] ?? 0 : 0]));
-  if (!s.set.w) { const L = APPS.filter(a => o[a.id] > 0).map(a => [a.id, latestReal(a.id)?.dev]).filter(x => x[1]); if (L.length > 1) { const avg = L.reduce((a, x) => a + x[1], 0) / L.length; for (const [id, v] of L) if (v <= avg - 3) o[id] += 1; } }
+  if (!s.set.w && auto.active(s)) { for (const a of APPS) if (o[a.id] > 0) o[a.id] = Math.max(1, Math.min(7, o[a.id] + auto.adj(a.id, s)[0])); } // 学力からプラン
+  else if (!s.set.w) { const L = APPS.filter(a => o[a.id] > 0).map(a => [a.id, latestReal(a.id)?.dev]).filter(x => x[1]); if (L.length > 1) { const avg = L.reduce((a, x) => a + x[1], 0) / L.length; for (const [id, v] of L) if (v <= avg - 3) o[id] += 1; } }
   return o;
 }
 /** その日の、Claudeと立てた計画。おやすみの日と本番のあとは使わない */
@@ -66,7 +69,8 @@ export function planned(id, L) {
 /** 教科ごとの、きょうの具体的な課題。最初の1つがおすすめ */
 export function steps(id, min, d = today()) {
   const o = [], n = due(id), u = nextUnit(id), x = missed(id)[0], w = weak(id, 6).filter(y => y.u !== x?.u), day = Math.floor(at(d) / 864e5), s = state().set, left = s.exam ? between(d, s.exam) : 9999;
-  if (min >= 60 && left < 420 && sinceMock(id) >= (left < 90 ? 7 : 21)) o.push({ k: 'mock', name: '共通テスト型の模試', note: '時間を計って、直しまでで1セット', go: { math: 'kyo', eng: 'mock-kr1', jpn: 'kt', hist: 'kt', sci: 'kyo', info: 'mock-m1' }[id] });
+  const low = left > 240 && (auto.level(id) ?? 9) <= 1; // 土台の段階では、通しの模試より単元を先に
+  if (min >= 60 && left < 420 && !low && sinceMock(id) >= (left < 90 ? 7 : 21)) o.push({ k: 'mock', name: '共通テスト型の模試', note: '時間を計って、直しまでで1セット', go: { math: 'kyo', eng: 'mock-kr1', jpn: 'kt', hist: 'kt', sci: 'kyo', info: 'mock-m1' }[id] });
   if (n) o.push({ k: 'rev', name: `復習 ${n}件`, note: '押すと、そのまま始まります', go: 'review' });
   if (x) o.push({ k: 'mis', name: x.u.name, note: `「${x.from}」で落とした単元`, go: 'u-' + x.u.id });
   if (u && u !== x?.u) o.push({ k: 'unit', name: u.name, note: `${u.era ? u.era + '・' : ''}新しい単元`, go: 'u-' + u.id });
