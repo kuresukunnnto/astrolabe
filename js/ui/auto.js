@@ -15,8 +15,9 @@ function goalHTML() {
 }
 /** 志望校の難しさ */
 export function bandHTML() {
-  const g = S().goals[0], t = au.target(g); if (!g) return ''; return `<h3>難しさ(偏差値)</h3><div class="chips">${BANDS.map(([n], i) => chip('auband', i, t && t.by !== 'self' && t.band === i, n)).join('')}</div><label class="fd">目標の偏差値を自分で決める${num('audev', g.dev, t ? String(t.dev) : '')}</label>
-    <p class="lead">${t?.by === 'band' ? `河合塾の${LEVEL_YEAR}年度入試の予想(2026年11月時点)を、5きざみに丸めた目安です。` : t ? '自分で決めた目標です。' : 'この学部の目安は入っていません。近いものを選んでください。'}くわしい数字は<a href="${SRC}" target="_blank" rel="noopener">河合塾の一覧</a>で確かめられます。計画では、帯のいちばん上を目ざします。</p>`;
+  const g = S().goals[0], t = au.target(g), a = au.autoTarget(g), mine = t && ['self', 'pick'].includes(t.by); if (!g) return '';
+  return `<h3>目標の偏差値</h3><label class="fd">${!t ? '自分で決める' : mine ? '自分で決めた数字' : '自動で入れた数字(直せます)'}${num('audev', t?.dev, '例：62.5')}</label>${mine && a ? `<button class="btn sm" data-auback>自動の${a.dev}にもどす</button>` : ''}<h3>難しさの帯</h3><div class="chips">${BANDS.map(([n], i) => chip('auband', i, t && t.by !== 'self' && t.band === i, n)).join('')}</div>
+    <p class="lead">${!t ? 'この志望校の偏差値は、自動では入りません。近い帯を選ぶか、数字を入れてください。' : mine ? '自分で決めた目標です。' : `${t.by === 'uni' ? '学部がわからないので、この大学でいちばん多い帯を入れています。学部まで入れると、より合います。' : ''}河合塾の${LEVEL_YEAR}年度入試の予想(2026年10〜11月時点)を5きざみに丸め、帯のいちばん上の数字を入れています。学科や方式でちがいます。`}くわしい数字は<a href="${SRC}" target="_blank" rel="noopener">河合塾の一覧</a>で確かめられます。</p>`;
 }
 const SRC_N = { hs: '高校の偏差値', mock: '模試の偏差値', jm: '模試の点数', none: '入れずに始める' };
 /** 中学生: 高校受験の模試の点数 */
@@ -59,6 +60,7 @@ export function page(main) {
 const dv = v => { const x = Math.round(+v * 10) / 10; return !v ? 0 : x >= 20 && x <= 90 ? x : null; };
 export async function click(d) {
   if (d.aukind) { au.setKind(d.aukind); return true; } if (d.ausrc) { au.setMe({ src: d.ausrc }); return true; } if (d.aupos) { au.setMe({ pos: +d.aupos }); return true; }
+  if (d.auback !== undefined) { const g = S().goals[0]; if (g) st.put('goals', { ...g, band: null, dev: 0 }); return true; }
   if (d.auband) { const g = S().goals[0]; if (g) st.put('goals', { ...g, band: +d.auband, dev: 0 }); return true; }
   if (d.aucls) { const c = au.me().cls, x = +d.aucls; au.setMe({ cls: c.includes(x) ? c.filter(y => y !== x) : [...c, x] }); return true; }
   if (d.austart !== undefined) { if (au.start()) toast('この計画で組みました'); return true; }
@@ -72,5 +74,5 @@ export function change(e) {
     au.setMe({ jm, src: 'jm', mt: st.today() }); return true;
   }
   if (![d.audev, d.auhs, d.auall, d.ausub].some(x => x !== undefined)) return false; const x = dv(v); if (x === null) { toast('偏差値は20から90で入れてください'); return true; }
-  if (d.audev !== undefined) { const g = S().goals[0]; if (g) st.put('goals', { ...g, dev: x }); } else if (d.auhs !== undefined) au.setMe({ hs: x, mt: st.today() }); else if (d.auall !== undefined) au.setMe({ all: x, mt: st.today() }); else { const sub = { ...au.me().sub }; if (x) sub[d.ausub] = x; else delete sub[d.ausub]; au.setMe({ sub, mt: st.today() }); } return true;
+  if (d.audev !== undefined) { const g = S().goals[0]; if (g) st.put('goals', { ...g, dev: x, band: null }); } else if (d.auhs !== undefined) au.setMe({ hs: x, mt: st.today() }); else if (d.auall !== undefined) au.setMe({ all: x, mt: st.today() }); else { const sub = { ...au.me().sub }; if (x) sub[d.ausub] = x; else delete sub[d.ausub]; au.setMe({ sub, mt: st.today() }); } return true;
 }

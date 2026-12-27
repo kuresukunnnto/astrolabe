@@ -183,4 +183,11 @@ const own = walk('js').filter(f => f !== 'js/core/store.js').map(f => [f, fs.rea
   // 暫定から、より詳細へ
   setup(790); ms.create('quick'); ok(S().master.mode === 'quick', '暫定'); ms.edit(null, { s: 'math', m: ms.plus(now, 2), k: 'own', name: '学校の問題集', min: 90 }); au.setKind('zen'); au.setMe({ hs: 58 }); au.start(); ok(ms.create('deep') && S().master.mode === 'deep' && I().filter(x => x.name === '学校の問題集').length === 1, '自分のものを残して作り直す'); ok(ms.undo() && S().master.mode === 'quick', '暫定にもどす'); for (const k in mem) delete mem[k]; st.reset();
 }
+// 志望校の目標の偏差値の自動入力
+{
+  const au = await import('../js/core/auto.js'), { ALL, bandOf, guess } = await import('../js/core/univ.js'), { BANDS } = await import('../js/data/level.js'), t = (name, tg) => au.target({ name, tg })?.dev ?? null;
+  ok(ALL.length > 250 && new Set(ALL.map(u => u[0])).size === ALL.length && new Set(ALL.map(u => u[1])).size === ALL.length && ALL.every(u => u.length === 5 && u[1] && /^(\d+-\d+)?$/.test(u[2])), '候補 ' + ALL.length); ok(ALL.filter(u => bandOf(u[0]) === null).length <= 1, '目安がない候補'); for (const u of ALL) { const b = bandOf(u[0]); ok(b === null || BANDS[b], '帯 ' + u[1]); if (u[0].startsWith('x-')) ok(guess(u[1])?.by === 'name', '名前からも当たる ' + u[1]); }
+  for (const [n, v] of [['京都大学 法学部', 67.5], ['京大 法', 67.5], ['京大', 67.5], ['同志社 経済', 62.5], ['関学 国際学部', 57.5], ['関西大学 法学部', 57.5], ['関西学院大学 法学部', 52.5], ['明治大学 法学部', 62.5], ['明治学院大学 法学部', 57.5], ['国学院大学 文学部', 57.5], ['慶応 法学部 法律学科', 67.5], ['ICU', 67.5], ['明治 法', 62.5], ['早稲田大学 国際教養', 67.5], ['同志社女子大学 文学部', null], ['明治薬科大学 薬学部', null], ['東京都市大学 理工', 57.5], ['東大', 67.5], ['日大 法学部', 52.5], ['北大 経済学部 後期', 62.5], ['どこかの大学', null], ['', null], ['京都大学 宇宙学部', null], ['京都産業大学 法学部', null], ['東京経済大学 経済学部', null], ['九州産業大学', null], ['大阪経済大学 経済学部', null]]) ok(t(n) === v, `${n} → ${t(n)}`);
+  ok(au.target({ name: '京大 法', dev: 60 }).by === 'self' && au.target({ name: '京大 法', band: 2 }).dev === 57.5 && au.target({ name: '京大 法', band: null, dev: 0 }).dev === 67.5, '自分で決めたほうが先');
+}
 done('計画・模試・読みとり');

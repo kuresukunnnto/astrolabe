@@ -9,7 +9,7 @@ export const LEVEL = {
   'kana-sci': 0, 'kana-econ': 0, 'tokai-math': 0, 'tokai-uni': 0, 'kgu-info': 0, 'kgu-eng': 0,
   'todai-l': 4, 'todai-s': 4, 'isct-eng': 4, 'hit-com': 4, 'hit-econ': 4, 'hit-law': 4, 'hit-soc': 4, 'hit-sds': 4,
   'tmu-econ': 2, 'tmu-econs': 2, 'tmu-math': 3, 'tmu-sys': 2, 'uec-1': 2, 'tuat-eng': 1, 'tuat-agr': 2, 'ocha-lit': 3, 'ocha-sci': 2,
-  'waseda-eng': 4, 'waseda-pse': 5, 'waseda-com': 4, 'waseda-soc': 4, 'keio-econ': 4, 'keio-com': 4, 'keio-eng': 4, 'keio-med': 5, 'keio-pm': 5, 'keio-ei': 5,
+  'waseda-eng': 4, 'waseda-pse': 5, 'waseda-com': 4, 'waseda-soc': 4, 'waseda-edu': 4, 'keio-econ': 4, 'keio-com': 4, 'keio-eng': 4, 'keio-med': 5, 'keio-pm': 5, 'keio-ei': 5,
   'sophia-econ': 4, 'sophia-sci': 3, 'sophia-teap': 3, 'tus-sci': 3, 'tus-eng': 3, 'tus-adv': 3, 'tus-info': 3, 'tus-biz': 2,
   'meiji-eng': 3, 'meiji-math': 2, 'meiji-agr': 2, 'meiji-pol': 3, 'meiji-com': 3, 'meiji-ic': 3, 'agu-sci': 2, 'agu-econ': 3, 'agu-si': 2,
   'rikkyo-econ': 3, 'rikkyo-math': 2, 'chuo-5': 3, 'chuo-sci': 3, 'hosei-t': 2, 'hosei-sci': 2, 'tcu-eng': 2, 'tcu-mix': 1, 'senshu-1': 1, 'nihon-n': 1,
