@@ -92,4 +92,27 @@ const own = walk('js').filter(f => f !== 'js/core/store.js').map(f => [f, fs.rea
   mem['kotonoha-v1'] = JSON.stringify({ v: 1, settings: { sh: { t: 1 } }, plan: { auto: 1, done: {} } }); ok(ap.restoreApp('jpn', '{"v":1,"days":{"2026-12-01":{"n":3}}}'), '自動でできただけの計画なら、復元できる'); mem['kotonoha-v1'] = JSON.stringify({ v: 1, settings: { sh: { t: 1 } }, plan: { auto: 1, done: {} }, days: { '2026-12-01': { n: 1 } } }); ok(!ap.restoreApp('jpn', '{"v":1}'), '解いた記録があれば書きかえない'); sh.clear(); ok(!mem[K], '消す');
   const { UNIV } = await import('../js/data/univ.js'); ok(UNIV.length > 50 && new Set(UNIV.map(u => u[0])).size === UNIV.length && UNIV.every(u => u.length === 5 && u[1] && /^(\d+-\d+)?$/.test(u[2])), '志望校の候補');
 }
+// 学力からプラン
+{
+  const au = await import('../js/core/auto.js'), { UNIV } = await import('../js/data/univ.js'), { LEVEL, BANDS } = await import('../js/data/level.js'), ids = new Set(UNIV.map(u => u[0]));
+  for (const k in LEVEL) ok(ids.has(k) && BANDS[LEVEL[k]], '難しさの目安 ' + k);
+  let q = 0; for (let h = 35; h <= 75; h++) { const v = au.fromHs(h); ok(v >= q && v < h && h - v <= 9, `高校の偏差値 ${h}→${v}`); q = v; } ok(au.fromHs(60, 1) > au.fromHs(60) && au.fromHs(60, -1) < au.fromHs(60) && au.fromHs(99) === au.fromHs(75), '学校の中での位置');
+  for (const k in mem) if (k !== 'astrolabe-v1') delete mem[k]; const T = st.today(), later = n => st.addDays(T, n), goal = x => { S().goals = []; return st.put('goals', { name: '甲大学', tg: 'todai-l', date: later(800), ct: { math: 100, eng: 100, jpn: 100, hist: 100, sci: 50, info: 50 }, ctTo: 500, ni: { eng: 100 }, line: 0, ...x }); };
+  st.reset(); ok(au.build().need.join() === 'goal,exam,kind,now' && !au.start(), '足りないもの'); goal(); st.setting('exam', later(800)); au.setKind('zen'); ok(au.me().src === 'hs' && au.build().need.join() === 'now', 'はじめは高校の偏差値'); au.setMe({ hs: 60, mt: T });
+  let p = au.build(); ok(!p.need.length && p.n.rough && p.n.dev === 54 && p.t.dev === 67.5 && p.gap === 13.5, '差 ' + JSON.stringify(p.n)); ok(p.mins[0] > p.mins[1] && p.mins[1] > 0 && p.mins[1] <= 180, '平日と休み ' + p.mins);
+  const m0 = [...S().set.mins], w0 = { math: 1 }; S().set.w = w0; ok(au.start() && S().set.mins.join() === p.mins.join() && S().set.w === null, '組む'); au.start(); au.stop(); ok(S().set.mins.join() === m0.join() && S().set.w === w0 && !au.active(), '前の設定にもどる'); S().set.w = null; au.start();
+  // 本番が近い・差が大きいほど増える
+  ok(au.load(1000, 10) < au.load(500, 10) && au.load(500, 10) < au.load(100, 10) && au.load(500, 0) < au.load(500, 15) && au.load(10, 99) === 1 && au.load(2000, -50) >= .2, '時間の割合');
+  // 学校の形ごと
+  ok(pl.legs({ ...S().set, me: { kind: 'sotsu' } }).every(x => !/高[123]/.test(x.name + x.aim)) && pl.legs().some(x => /^高3/.test(x.name)), '学年の書き方');
+  for (const k in au.FORM) { au.setKind(k); const x = au.build(); ok(!x.need.length && x.mins.length === 7 && x.mins.every((v, d) => v >= 0 && v <= (x && au.me().cls.includes(d) ? au.me().a : au.me().b)) && x.week > 0 && au.TIPS[k].length > 1, '学校の形 ' + k + x.mins); ok(S().set.mins.join() === x.mins.join(), '自動で変わる ' + k); }
+  au.setKind('tsu'); const r0 = au.build().week; au.setMe({ rep: 900 }); ok(au.build().week < r0, 'レポートの分を引く'); au.setMe({ a: 0, b: 0 }); ok(au.build().week === 0 && pl.week().every(d => !d.items.length), '時間がないとき'); au.setKind('zen');
+  // 模試を入れると、そちらに変わる
+  st.put('mocks', { name: '模試', date: later(0), org: '河合塾 全統', type: 'kiju', rows: [{ s: 'ma', score: 60, max: 200, dev: 48 }, { s: 'en', score: 120, max: 200, dev: 62 }, { s: 'jp', score: 100, max: 200, dev: 55 }], judge: [], todo: [] });
+  const n = au.now(); ok(n.by === 'mock' && n.dev === 55 && n.sub.math === 48 && !n.rough, '模試が先 ' + JSON.stringify(n)); ok(au.adj('math')[0] > au.adj('eng')[0], '差の大きい教科を増やす'); { const w = pl.weights(), L = pl.legNow().w; ok(w.math > L.math && w.math >= w.eng && Object.keys(w).every(k => !L[k] || w[k] >= 1), '配分 ' + JSON.stringify(w)); }
+  ok(au.level('math') === 1 && au.level('eng') === 3, '到達度'); const A = pl.legs().filter(x => x.to >= T).map(x => au.aim(x.to)); ok(A.every((v, i) => v >= 55 && v <= 68 && (!i || v >= A[i - 1])) && A.at(-1) === 68, '時期の目標 ' + A);
+  au.setMe({ hand: 1 }); st.setting('mins', [10, 10, 10, 10, 10, 10, 10]); au.refresh(); ok(S().set.mins[0] === 10, '自分で変えた時間が先'); au.start(); ok(S().set.mins[0] > 10, '自動にもどす');
+  goal({ dev: 50 }); ok(au.build().gap === -5 && au.build().hard === 0 && au.aim(later(100)) === null, '届いているとき'); goal({ tg: '' }); ok(au.build().need.join() === 'target', '目安がない志望校'); goal({ tg: '', band: 2 }); ok(au.build().t.dev === 57.5, '自分で選んだ帯'); goal({ ni: {}, ct: { eng: 100 }, ctTo: 100 }); ok(au.adj('math')[0] === -2 && pl.weights().math >= 1, '配点にない教科');
+  { const t = cl.prompt({}); ok(t.includes('学力と環境') && !/undefined|NaN/.test(t) && !cl.prompt({ parts: {} }).includes('学力と環境'), '相談の文'); } const M = st.merge({ v: 1 }, S()); ok(M.set.me.on === 1, 'バックアップに残る'); st.reset(); ok(!au.active() && !au.refresh(), '消したあと');
+}
 done('計画・模試・読みとり');

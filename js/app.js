@@ -9,6 +9,7 @@ import { disc } from './ui/disc.js';
 import { installHTML, promptInstall, onInstallChange, standalone } from './ui/install.js';
 import * as plan from './ui/plan.js'; import * as mock from './ui/mock.js'; import * as goal from './ui/goal.js';
 import * as all from './ui/all.js';
+import * as auto from './ui/auto.js'; import { refresh } from './core/auto.js';
 import * as share from './core/share.js'; import * as stats from './ui/stats.js'; import * as kit from './ui/kit.js'; import * as link from './ui/link.js'; import * as claude from './ui/claude.js'; import * as frame from './ui/frame.js'; import * as update from './ui/update.js';
 const main = $('#main'), nav = $('#nav'), S = st.state;
 export const go = h => { if (location.hash === '#' + h) route(); else location.hash = '#' + h; };
@@ -30,7 +31,7 @@ function home() {
   ${W.length ? `<section><h2>先に固めたい単元</h2><ul class="rows">${W.map(stats.weakRow).join('')}</ul></section>` : ''}${N.length ? `<section><h2>つながる単元</h2>${link.recHTML(N)}<p class="lead"><a href="#links">つながりの一覧</a></p></section>` : ''}</div></div>
   <section><h2>6つのアプリ</h2><ul class="apps">${ap.APPS.map(a => { const x = ap.summary(a.id), off = a.id === 'info' && !frame.infoReady(); return `<li class="s-${a.id}"><a href="#a-${a.id}"><i><img src="${frame.url(a.id)}icons/${ICON[a.id]}" alt="" width="52" height="52" loading="lazy" onerror="this.remove()"></i><div><b>${a.name}<small>${a.subj}</small></b><span>${off ? '公開の準備中' : a.note}</span><em>${off ? '' : x.has ? `定着 ${Math.round(x.m * 100)}%　${x.today.n ? `きょう${x.today.n}問　` : ''}${x.due ? `復習${x.due}件` : ''}` : 'まだ記録がありません'}</em></div></a></li>`; }).join('')}</ul></section>
   <section><h2>道具</h2>${claude.cardHTML()}${kit.toolsHTML()}</section>
-  <section><div class="tools"><a href="#all">${icon('gear')}志望校と日程の一括設定</a><a href="#search">${icon('search')}単元をさがす</a><a href="#links">${icon('link')}つながる単元</a><a href="#data">${icon('save')}バックアップ</a>${standalone() ? '' : `<a href="#app">${icon('phone')}アプリに追加</a>`}<a href="#help">${icon('help')}使い方</a></div>${old ? '<p class="lead">しばらくバックアップを取っていません。<a href="#data">まとめて保存</a>しておくと安心です。</p>' : ''}</section></div>`;
+  <section><div class="tools"><a href="#all">${icon('gear')}志望校と日程の一括設定</a><a href="#auto">${icon('spark')}学力からプラン</a><a href="#search">${icon('search')}単元をさがす</a><a href="#links">${icon('link')}つながる単元</a><a href="#data">${icon('save')}バックアップ</a>${standalone() ? '' : `<a href="#app">${icon('phone')}アプリに追加</a>`}<a href="#help">${icon('help')}使い方</a></div>${old ? '<p class="lead">しばらくバックアップを取っていません。<a href="#data">まとめて保存</a>しておくと安心です。</p>' : ''}</section></div>`;
 }
 const ICON = { math: 'lemma2-192.png', eng: 'folio-192.png', jpn: 'kotonoha-192.png', hist: 'chireki-192.png', sci: 'prism-192.png', info: 'cipher-192.png' };
 
@@ -56,6 +57,7 @@ function help() {
   <section><h2>現実の模試とくらべる</h2><p>「模試」に成績表の数字を入れると、アプリで解いた共通テスト型・二次型の模試と並びます。アプリの点数は自動で入ります。</p></section>
   <section><h2>記録はどこにあるか</h2><p>全部、この端末のこのブラウザの中だけにあります。どこにも送りません。各アプリの学習記録は読むだけで、Astrolabeから書きかえることはありません(バックアップからもどすときだけ、記録がないアプリに書きます)。</p><p><b>一括設定</b>で決めた志望校と日程は、共通の置き場所に1つだけ保存します。各アプリは開いたときにそれを見て、自分の計画の試験日・名前・科目を合わせます。</p><p><b>iPhoneやiPadでは</b>、ホーム画面のアイコンごとに記録が分かれます。Astrolabeを追加したら、各アプリもAstrolabeの中で開くと、記録が1つにまとまります。</p></section>
   <section><h2>Claudeと計画を立てる</h2><p>計画の「Claudeと立てる」で、いまの成績や進み具合をまとめた相談の文を作ります。Claudeに貼って相談し、返事をまるごとコピーしてもどすと、毎日の課題に入ります。</p><p>Astrolabeが自動で何かを送ることはありません。送る内容は、送る前に全部見られます。</p></section>
+  <section><h2>学力からプラン</h2><p>高校の偏差値か模試の偏差値と、学校の形(全日制・定時制・通信制など)を入れると、第1志望との差から、1日の時間、教科の配分、時期ごとの目標を決めます。「模試」に新しい成績を入れると、自動で組み直します。</p></section>
   <section><h2>アプリどうしのつながり</h2><p><b>順番に始める</b>を押すと、きょうの復習と課題を、教科をまたいで1つずつ進めます。下の帯の「次へ」で、次のアプリの、やる所がそのままひらきます。</p><p><b>つながる単元</b>は、産業革命と英語の長文のように、教科をこえて同じことを扱う単元の組です。アプリの中で単元をひらくと、上の帯の「つながり」から行けます。</p><p>模試の解き直しと、まちがいノートの問題は、アプリの単元と結べます。直すまで、きょうの課題に先に出ます。</p></section>
   <section><h2>道具について</h2><p><b>参考書ガイド</b>は、アプリと並べて使う市販の本の案内です。<b>まちがいノート</b>は、紙の問題を1・3・7・14・30・60日の間隔で出し直します。<b>過去問</b>、<b>出願と当日</b>、<b>集中タイマー</b>も、ホームの「道具」から開けます。</p></section>
   <section><h2>定着度の測り方</h2><p>数学・地歴公民・理科・情報は、基本と標準の問題の正答の具合から、英語と国語は、最後に正解した設問の割合から出します。各アプリの表示と同じ計算です。</p></section>
@@ -72,8 +74,9 @@ function timer() {
 
 /* ---------- ルーター ---------- */
 let prev = '', hist = [];
-const TAB = [[/^(plan|setup|all$|books|note|links|claude)/, 'plan'], [/^(mock|edit-|m-|past)/, 'mock'], [/^(goal|g-|apply)/, 'goal'], [/^(stats|focus)/, 'stats']], PAGES = { home, search, data, help, app: appPage, plan: () => plan.page(main), setup: () => plan.setup(main), all: () => all.page(main), mock: () => mock.page(main), goal: () => goal.page(main), stats: () => stats.page(main), books: () => kit.books(main), note: () => kit.notes(main), past: () => kit.past(main), apply: () => kit.apply(main), focus: () => kit.focus(main), links: () => link.links(main), course: () => link.course(main), claude: () => claude.page(main) };
+const TAB = [[/^(plan|setup|all$|auto$|books|note|links|claude)/, 'plan'], [/^(mock|edit-|m-|past)/, 'mock'], [/^(goal|g-|apply)/, 'goal'], [/^(stats|focus)/, 'stats']], PAGES = { home, search, data, help, app: appPage, plan: () => plan.page(main), setup: () => plan.setup(main), all: () => all.page(main), auto: () => auto.page(main), mock: () => mock.page(main), goal: () => goal.page(main), stats: () => stats.page(main), books: () => kit.books(main), note: () => kit.notes(main), past: () => kit.past(main), apply: () => kit.apply(main), focus: () => kit.focus(main), links: () => link.links(main), course: () => link.course(main), claude: () => claude.page(main) };
 function route(keep) {
+  refresh();
   const h = decodeURIComponent(location.hash.slice(1)) || 'home'; if (h !== prev) { if (prev) hist.push(prev); hist = hist.slice(-30); if (prev.startsWith('a-')) frame.leave(); mock.leave(h); if (prev === 'data') pend = null; } prev = h;
   const y = scrollY, i = h.indexOf('-'), a = i < 0 ? h : h.slice(0, i), r = i < 0 ? '' : h.slice(i + 1), framed = a === 'a' && r; document.body.classList.toggle('framed', !!framed); $$('a', nav).forEach(x => x.setAttribute('aria-current', x.hash === '#' + ((TAB.find(([e]) => e.test(h)) || [0, 'home'])[1]) ? 'page' : 'false'));
   if (framed) { const j = r.indexOf('-'), id = j < 0 ? r : r.slice(0, j), to = j < 0 ? '' : r.slice(j + 1); if (S().set.win === 'out' && !$('#fr') && !course() && (id !== 'info' || frame.infoReady())) { history.replaceState(null, '', '#home'); prev = 'home'; hist.pop(); window.open(frame.url(id, to), '_blank', 'noopener'); document.body.classList.remove('framed'); home(); return; } frame.open(main, id, to, go); return; }
@@ -90,9 +93,9 @@ document.addEventListener('click', async e => {
     save: () => { saveFile(`astrolabe-${st.today()}.json`, JSON.stringify({ ...st.own(), apps: ap.rawApps() })); st.markSaved(); toast('保存しました'); again(); }, wipe: async () => { if (await ask('Astrolabeの計画・模試・志望校の記録を、すべて消しますか? 元には戻せません。', '消す')) { share.clear(); st.reset(); theme(); toast('消しました'); go('home'); } },
   }[d.act] || (() => {}))(); return; }
   if (d.chk) { st.toggleCheck(d.chk); return again(); } if (d.q) { q = d.q; return search(); } if (d.exp) return saveFile(`${d.exp}-${st.today()}.json`, ap.appFile(d.exp, pend.raw[d.exp]));
-  for (const m of [plan, mock, goal, all, stats, kit, link, claude, frame]) { const r = await m.click(d, t, prev, go); if (r) { if (r !== 'keep') again(); return; } }
+  for (const m of [plan, mock, goal, all, auto, stats, kit, link, claude, frame]) { const r = await m.click(d, t, prev, go); if (r) { if (r !== 'keep') again(); return; } }
 });
-document.addEventListener('change', e => { for (const m of [plan, mock, goal, all, stats]) { const r = m.change(e, prev); if (r) { theme(); if (r !== 'keep') again(); return; } } });
+document.addEventListener('change', e => { for (const m of [plan, mock, goal, all, auto, stats]) { const r = m.change(e, prev); if (r) { theme(); if (r !== 'keep') again(); return; } } });
 document.addEventListener('input', e => { plan.input(e); mock.input(e); goal.input(e, prev); claude.input(e); });
 // ほかの画面でアプリを使ったあと、もどってきたら数字を新しくする
 const fresh = () => { if (['home', 'stats', 'plan', 'mock', 'links', 'course', 'all'].includes(prev) && !$('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) again(); };

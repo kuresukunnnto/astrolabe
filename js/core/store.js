@@ -12,9 +12,10 @@ export const monday = s => addDays(s, -((at(s).getDay() + 6) % 7));
 export const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') && iso(at(s)) === s;
 /**
  * set: exam 本番の日(第1志望の試験日があれば、いつもそれと同じ) / ctd 自分で入れた共通テストの日(空なら目安) / share 各アプリに設定を渡すか / start 計画を始めた日 / mins 曜日ごとの分(日曜から) / on 使う教科 / w 自分で決めた配分(null はおまかせ)
+ *      me 学力からプランの入力(いまの学力・学校の形・使える時間。auto.js) /
  *      subs 選んだ科目 / jr 中学範囲を数えるか
  */
-const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, ctd: '', share: 0, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, course: null, ai: null, del: {}, saved: 0 });
+const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, ctd: '', share: 0, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', me: null, t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, course: null, ai: null, del: {}, saved: 0 });
 const fill = j => { const f = fresh(), s = { ...f, ...j, set: { ...f.set, ...j.set } }; s.set.subs = { ...f.set.subs, ...s.set.subs }; s.est = { ...f.est, ...s.est }; if (!s.ai?.days || typeof s.ai.days !== 'object') s.ai = null; return s; };
 let S = fresh();
 export function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); S = j && j.v === 1 ? fill(j) : fresh(); } catch { S = fresh(); } return S; }
