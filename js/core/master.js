@@ -5,12 +5,14 @@ import { APPS, APP, UNIT, ENTRY, read, scope, mastery, weak, missed, nextUnits, 
 import { weights, costOf, ctOf, legs } from './plan.js';
 import { pick } from './score.js';
 import * as auto from './auto.js';
+import { wants } from './kit.js';
+import { BOOKS } from '../data/books.js';
 export const monthOf = d => d.slice(0, 7), LATER = 'later';
 const nextM = m => { const [y, n] = m.split('-').map(Number); return monthOf(iso(new Date(y, n, 1))); }, lastD = m => addDays(nextM(m) + '-01', -1);
 export const months = (a, b) => { const o = []; for (let m = monthOf(a); m <= monthOf(b) && o.length < 96; m = nextM(m)) o.push(m); return o; };
 export const plus = (m, n) => { for (; n > 0; n--) m = nextM(m); return m; };
 /** 種類 [名前, 1回にかかる分(直しをふくむ)]。unit 単元 / redo 解き直す単元 / ctm・nim アプリの模試 / ctp 共テの過去問 / past 二次・個別の過去問 / retry もう一度解く / again 2周目と演習 / boost 補強 / real 会場の模試 / own 自分で足した */
-export const KIND = { unit: ['新しい単元', 0], redo: ['もう一度やる単元', 0], ctm: ['共テ型の模試(アプリ)', 120], nim: ['二次型の模試(アプリ)', 180], ctp: ['共通テストの過去問', 120], past: ['志望校の過去問', 210], retry: ['もう一度解く', 150], again: ['2周目と演習', 0], boost: ['補強', 0], real: ['会場で受ける模試', 0], own: ['自分で足した予定', 0] };
+export const KIND = { unit: ['新しい単元', 0], redo: ['もう一度やる単元', 0], ctm: ['共テ型の模試(アプリ)', 120], nim: ['二次型の模試(アプリ)', 180], ctp: ['共通テストの過去問', 120], past: ['志望校の過去問', 210], retry: ['もう一度解く', 150], again: ['2周目と演習', 0], boost: ['補強', 0], real: ['会場で受ける模試', 0], book: ['紙の教材', 0], hsx: ['高校入試の勉強(過去問と弱点)', 0], own: ['自分で足した予定', 0] };
 let n = 0; const newId = () => Date.now().toString(36) + (n++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 export const master = (s = state()) => s.master;
 const sig = s => JSON.stringify([s.set.exam, ctOf(s.set), [...s.set.on].sort(), s.set.subs, s.goals[0]?.name || '', s.set.jr]);
@@ -25,16 +27,41 @@ const pts = (g, k, id) => !g || !Object.values(g[k] || {}).some(x => +x) ? null 
 const fits = (u, g) => !(['eng', 'jpn'].includes(u.app) && u.st >= 4 && g && !+g.ni?.[u.app]);
 /** 2周目からの順番。1周目に入れる単元と、もう定着した単元 */
 const nextLaps = (id, s, g) => { const L = nextUnits(id, 999, auto.from(id, s)); return [...scope(id).filter(u => !L.includes(u)), ...L].filter(u => fits(u, g)); };
+/** 紙の教材の、1単位にかかる分 */
+const PACE = { 語: .5, 文: 8, ページ: 5, 問: 15, 題: 20, 例題: 15, テーマ: 25, 講: 45, 章: 90, セクション: 90, 冊: 600, 回: 90, 年分: 180 }, guide = b => BOOKS.find(x => x.id === b.bk);
+export const paceOf = (b, s = state()) => (PACE[b.unit] || 10) * (auto.SPD[auto.ask(s).spd]?.[1] || 1);
+export const isPast = b => guide(b)?.st === 3 || /過去問|赤本|黒本|カ年/.test(b.name);
+const isWord = b => b.unit === '語' || /単語|熟語|鉄壁|ターゲット|シス単|LEAP|DUO|一問一答/i.test(b.name);
+/** 教材を月へ割りふる。単語帳は毎月少しずつ、ほかの本は使う時期が来た順に1冊ずつ。cap から使った分を引く */
+function shelve(id, s, M, cap, y, add) {
+  const now = M[0], at0 = [now, `${y - 2}-04`, `${y - 1}-04`, `${y}-04`, `${y}-09`, `${y}-12`, `${y + 1}-01`], pool = [0, 0];
+  const L = s.books.filter(b => b.s === id && b.done < b.total && !isPast(b)).map(b => { const g = guide(b), own = b.by && !b.auto && b.by >= today(), st = b.done || own || !g ? now : at0[g.leg[0]] || now; return { b, p: b.done, k: paceOf(b, s), w: isWord(b) ? 1 : 0, own, st: st < now ? now : st, last: '' }; }).sort((a, b) => a.st < b.st ? -1 : a.st > b.st ? 1 : (b.b.done > 0) - (a.b.done > 0));
+  for (const m of M) {
+    const all = cap[m] || 0; let left = all * .6; if (!all) continue; const Q = L.filter(x => x.p < x.b.total && x.st <= m), put = (x, n) => { n = Math.min(Math.round(n), x.b.total - x.p); if (n < 1) return 0; add({ s: id, m, k: 'book', b: x.b.id, from: x.p + 1, to: x.p + n, min: Math.round(n * x.k), name: x.b.name }); x.p += n; x.last = m; const t = n * x.k; left -= t; cap[m] -= t; return t; };
+    // 自分で終わりの日を決めた本を先に
+    for (const x of Q.filter(x => x.own)) { const ms = M.filter(z => z >= m && z <= monthOf(x.b.by)).length || 1; put(x, Math.min(Math.ceil((x.b.total - x.p) / ms), Math.max(1, left / x.k))); }
+    pool[1] += all * .15; pool[0] += all * .25;
+    for (const w of [1, 0]) for (const x of Q.filter(x => !x.own && x.w === w)) { if (pool[w] < x.k || left < x.k) break; pool[w] -= put(x, Math.floor(Math.min(pool[w], left) / x.k)); if (x.p < x.b.total) break; }
+    if (!Q.some(x => x.w && !x.own)) pool[1] = 0; if (!Q.some(x => !x.w && !x.own)) pool[0] = 0;
+  }
+  for (const x of L) if (x.p < x.b.total) add({ s: id, m: LATER, k: 'book', b: x.b.id, from: x.p + 1, to: x.b.total, min: Math.round((x.b.total - x.p) * x.k), name: x.b.name });
+}
+/** 教材の「始める日」と「終わらせたい日」を、計画に合わせる。自分で決めた日は変えない */
+function syncBooks(s, items) {
+  const now = monthOf(today()); for (const b of s.books) { const L = items.filter(x => x.k === 'book' && x.b === b.id), I = L.filter(x => x.m !== LATER).map(x => x.m).sort(); if (!L.length || (b.by && !b.auto)) continue; const by = L.some(x => x.m === LATER) || lastD(I.at(-1)) > s.set.exam ? s.set.exam : lastD(I.at(-1)), sta = I[0] > now ? I[0] + '-01' : ''; if (b.by !== by || (b.sta || '') !== sta) { b.by = by; b.auto = 1; b.sta = sta; b.t = Date.now(); } }
+}
 /** 本番までの中身を作る。keep はそのまま残すもの(自分で足した・動かした・解き直し) */
 export function make(s = state(), keep = [], skip = []) {
   const d0 = today(), ex = s.set.exam; if (!ex || ex <= d0) return null; const g = s.goals[0], ct = ctOf(s.set), left = between(d0, ex), M = months(d0, ex), R = Object.fromEntries(M.map(m => [m, room(m, s, d0)])), y = +ex.slice(0, 4) - (at(ex).getMonth() >= 3 ? 0 : 1);
   // 単元を1周しおえたい日。1年近くあれば本番前の8月末、短ければ残りの半分あまり
   const goalD = left > 300 ? [`${y}-08-31`, addDays(ex, -120)].sort()[0] : addDays(d0, Math.round(left * .55)), endD = addDays(ex, -Math.min(75, Math.round(left * .3))), items = [...keep], add = x => items.push({ id: newId(), src: 'base', ...x });
+  const hx = auto.me(s).kind === 'chu' && auto.me(s).hx > d0 ? auto.me(s).hx : '', mine = id => s.books.filter(b => b.s === id && isPast(b));
   const pastFrom = [addDays(ex, -175), addDays(d0, Math.min(30, Math.round(left * .3)))].sort().at(-1);
   for (const id of s.set.on) {
     const has = k => pts(g, k, id), useCt = !!ct && has('ct') !== 0, useNi = g ? !!has('ni') : !['sci', 'info'].includes(id), stop = useNi ? ex : ct || ex, cap = {}; let years = 0;
     for (const m of M) {
-      let c = m + '-01' > stop ? 0 : R[m][id] || 0; const mid = addDays(m + '-01', 14), l = between(mid, ex), all = c, spend = (k, num, min = KIND[k][1]) => { const lim = mid <= goalD ? all * .4 : c, q = Math.min(num, Math.floor(lim / min)); if (q > 0) { add({ s: id, m, k, n: q }); c -= q * min; } return Math.max(0, q); };
+      let c = m + '-01' > stop ? 0 : R[m][id] || 0; const mid = addDays(m + '-01', 14), l = between(mid, ex), all = c, spend = (k, num, min = KIND[k][1]) => { const lim = mid <= goalD ? all * .4 : c, q = Math.min(num, Math.floor(lim / min)); if (q > 0) { const b = k === 'ctp' ? mine(id).find(x => /共通テスト/.test(x.name)) : k === 'past' ? mine(id).find(x => !/共通テスト/.test(x.name) && (!guide(x)?.uni || wants(guide(x).uni, s))) : null; add({ s: id, m, k, n: q, ...(b ? { name: `${KIND[k][0]} 「${b.name}」` } : {}) }); c -= q * min; } return Math.max(0, q); };
+      if (c > 0 && hx && m <= monthOf(hx) && id !== 'info') { const t = Math.round(c * .6 / 10) * 10; if (t) { add({ s: id, m, k: 'hsx', min: t, end: hx }); c -= t; } }
       const kept = keep.filter(x => x.s === id && x.m === m && !x.done).reduce((a, x) => a + (x.k === 'redo' ? costOf(UNIT[id + ':' + x.u], s) / 2 : (KIND[x.k][1] || 0) * (x.n || 1) + (+x.min || 0)), 0); c = Math.max(0, c - kept);
       if (c > 0) {
         // 過去問の時期は、過去問を1年分とってから模試を入れ、残りで回数を増やす。2年分は最後の月に残す
@@ -43,12 +70,15 @@ export function make(s = state(), keep = [], skip = []) {
         past(l < 45 ? 4 : l < 120 ? 2 : 1); if (useNi && ENTRY[id].some(e => e[3] === 'ni') && l <= 200 && l > 20) spend('nim', 1);
       } cap[m] = c;
     }
+    shelve(id, s, M, cap, y, add);
     // 単元。落とした単元と、進み具合に合った段階を先に
     const got = new Set([...keep, ...skip].filter(x => x.u && x.s === id).map(x => x.u)), miss = new Set(missed(id).map(x => x.u)), L = [...missed(id).map(x => x.u), ...nextUnits(id, 999, auto.from(id, s)).filter(u => !miss.has(u))].filter(u => !got.has(u.id) && fits(u, g)); let i = 0, debt = 0, j = 0, lap = 2; const all = nextLaps(id, s, g);
+    // 時間があまる月も先へ急がず、1周しおえたい日までにならす。英数国は、本番の前の年度の終わりまで
+    const paceD = ['math', 'eng', 'jpn'].includes(id) && `${y}-03-31` > addDays(d0, 180) ? `${y}-03-31` : goalD; let need = L.reduce((a, u) => a + costOf(u, s), 0);
     for (const m of M) {
-      let c = (cap[m] || 0) - debt; debt = 0; const open = m + '-01' <= goalD || (m + '-15' <= endD && i < L.length);
-      if (open) while (i < L.length && c > 0) { const u = L[i++], k = costOf(u, s); add({ s: id, m, k: miss.has(u) ? 'redo' : 'unit', u: u.id }); c -= k; } if (c < 0) debt = -c;
-      if (i >= L.length || !open) { const t = Math.round(c / 30) * 30; if (t >= 60) { let x = t, a = '', b = ''; while (x > 0 && lap < 4 && all.length) { b = all[j].name; a ||= b; x -= costOf(all[j], s) / 2; if (++j >= all.length) { j = 0; lap++; break; } } add({ s: id, m, k: 'again', min: t, ...(a ? { name: `${j ? lap : lap - 1}周目 ${a}${a === b ? '' : `〜${b}`}` } : { name: '弱い単元と入試レベルの演習' }) }); } }
+      let c = (cap[m] || 0) - debt; debt = 0; const open = m + '-01' <= goalD || (m + '-15' <= endD && i < L.length), rest = M.filter(z => z >= m && z <= monthOf(paceD)).length, q = rest > 1 ? Math.max(60, need / rest * 1.2, (cap[m] || 0) * .35) : 1e9; let used = 0;
+      if (open) while (i < L.length && c > 0 && used < q) { const u = L[i++], k = costOf(u, s); add({ s: id, m, k: miss.has(u) ? 'redo' : 'unit', u: u.id }); c -= k; used += k; need -= k; } if (c < 0) debt = -c;
+      { const t = Math.round(c / 30) * 30; if (t >= 60 && open && i < L.length) add({ s: id, m, k: 'again', min: t, name: 'この月の単元の類題と、前の月の解き直し' }); else if (t >= 60) { let x = t, a = '', b = ''; while (x > 0 && lap < 4 && all.length) { b = all[j].name; a ||= b; x -= costOf(all[j], s) / 2; if (++j >= all.length) { j = 0; lap++; break; } } add({ s: id, m, k: 'again', min: t, ...(a ? { name: `${j ? lap : lap - 1}周目 ${a}${a === b ? '' : `〜${b}`}` } : { name: '弱い単元と入試レベルの演習' }) }); } }
     }
     for (; i < L.length; i++) add({ s: id, m: LATER, k: 'unit', u: L[i].id });
   }
@@ -57,9 +87,14 @@ export function make(s = state(), keep = [], skip = []) {
   return items;
 }
 /** いまの結果は計画に入っているものとして、印をつける */
-const results = s => [...s.mocks.map(m => 'r:' + m.id), ...s.past.map(p => 'p:' + p.id), ...s.set.on.flatMap(id => [...appMocks(id).map(m => `a:${id}:${m.t}`), ...shaky(id).map(u => `d:${id}:${u.id}`)])];
-const put = (s, items, x = {}) => { const M = s.master || {}; s.master = { v: 1, made: M.made || Date.now(), sig: sig(s), log: [], seen: {}, ...M, ...x, t: Date.now(), items }; save(); };
-export function create() { const s = state(), items = make(s, shakyItems(s)); if (!items) return false; const seen = Object.fromEntries(results(s).map(k => [k, 1])); s.master = null; put(s, items, { seen, log: [{ t: Date.now(), title: '全体計画を作りました', why: '', n: items.length }] }); return true; }
+const results = s => [...s.books.map(b => 'b:' + b.id), ...s.mocks.map(m => 'r:' + m.id), ...s.past.map(p => 'p:' + p.id), ...s.set.on.flatMap(id => [...appMocks(id).map(m => `a:${id}:${m.t}`), ...shaky(id).map(u => `d:${id}:${u.id}`)])];
+const put = (s, items, x = {}) => { const M = s.master || {}; s.master = { v: 1, made: M.made || Date.now(), sig: sig(s), log: [], seen: {}, ...M, ...x, t: Date.now(), items }; syncBooks(s, items); save(); };
+/** 作る。mode は quick 暫定 / deep より詳細。もう計画があるときは、自分で足したものを残して作り直す */
+export function create(mode = 'quick') {
+  const s = state(); if (s.master) { const M = s.master, prev = keepOf(M), items = rebuild(s); if (!items) return false; const seen = { ...M.seen }; for (const b of s.books) seen['b:' + b.id] = 1; put(s, items, { prev, mode, seen, sig: sig(s), log: [{ t: Date.now(), title: mode === 'deep' ? 'より詳細な計画に作り直しました' : '暫定の計画に作り直しました', why: '', n: 0 }, ...M.log].slice(0, 80) }); return true; }
+  const items = make(s, shakyItems(s)); if (!items) return false; const seen = Object.fromEntries(results(s).map(k => [k, 1])); s.master = null; put(s, items, { seen, log: [{ t: Date.now(), title: `全体計画を作りました(${mode === 'deep' ? 'より詳細' : '暫定'})`, why: '', n: items.length }], mode }); return true;
+}
+const keepOf = M => ({ items: M.items, seen: M.seen, sig: M.sig, log: M.log, mode: M.mode });
 export function remove() { state().master = null; save(); }
 
 /* ---------- 進み具合 ---------- */
@@ -67,8 +102,12 @@ const UN = x => UNIT[x.s + ':' + x.u];
 /** 項目が済んだか。単元は手をつけて半分定着、解き直しは7割、模試と過去問はその月の回数 */
 export function doneOf(x, s = state()) {
   if (x.done) return true; if (x.k === 'unit') { const u = UN(x); return !u || mastery(u).m >= .5; } if (x.k === 'redo') { const u = UN(x); return !u || (mastery(u).m >= .7 && !missed(x.s).some(y => y.u === u)); }
+  if (x.k === 'book') return bookOf(x, s)?.done >= x.to; if (x.k === 'hsx') return x.end < today();
   return ['ctm', 'nim', 'ctp', 'past', 'real'].includes(x.k) && countOf(x, s) >= x.n;
 }
+export const bookOf = (x, s = state()) => s.books.find(b => b.id === x.b);
+/** 消した教材の分は、計画に出さない */
+export const live = (x, s = state()) => x.k !== 'book' || !!bookOf(x, s);
 export function countOf(x, s = state()) {
   const m = x.m, inM = d => monthOf(d) === m; if (x.k === 'ctm' || x.k === 'nim') return appMocks(x.s).filter(y => y.kind === (x.k === 'ctm' ? 'ct' : 'ni') && inM(y.d)).length;
   if (x.k === 'ctp' || x.k === 'past') return s.past.filter(y => y.s === x.s && inM(y.date) && /共通テスト|センター/.test(y.uni) === (x.k === 'ctp')).length; if (x.k === 'real') return s.mocks.filter(y => y.type !== 'test' && inM(y.date)).length; return 0;
@@ -82,7 +121,7 @@ export function queue(id, L, s = state()) {
 }
 /** その月の、単元のほかの仕事 [{ name, go, min }]。済んだ回数は引く */
 export function jobs(id, m, s = state()) {
-  return (s.master?.items || []).filter(x => x.s === id && x.m === m && !['unit', 'redo', 'real'].includes(x.k) && !doneOf(x, s)).flatMap(x => { const e = ENTRY[id].find(y => y[3] === (x.k === 'nim' ? 'ni' : 'ct')), one = { k: x.k, name: x.name || KIND[x.k][0], go: ['ctm', 'nim'].includes(x.k) ? e?.[2] || '' : x.go || (['again', 'boost'].includes(x.k) ? 'drill' : ''), min: KIND[x.k][1] || +x.min || 60 }; return Array.from({ length: Math.max(1, (x.n || 1) - countOf(x, s)) }, () => ({ ...one })); });
+  return (s.master?.items || []).filter(x => x.s === id && x.m === m && !['unit', 'redo', 'real'].includes(x.k) && live(x, s) && !doneOf(x, s)).flatMap(x => { const e = ENTRY[id].find(y => y[3] === (x.k === 'nim' ? 'ni' : 'ct')), one = { k: x.k, name: nameOf(x), go: ['ctm', 'nim'].includes(x.k) ? e?.[2] || '' : x.go || (['again', 'boost'].includes(x.k) ? 'drill' : ''), min: KIND[x.k][1] || +x.min || 60 }; return Array.from({ length: Math.max(1, (x.n || 1) - countOf(x, s)) }, () => ({ ...one })); });
 }
 
 /* ---------- 結果から直す案 ---------- */
@@ -122,21 +161,34 @@ export function proposals(s = state()) {
     } if (small.length) o.push({ keys: small, title: '', why: '', add: [], ok: 1, quiet: 1 });
     const D = shaky(id).filter(u => !seen(`d:${id}:${u.id}`) && !plan.has(id + ':' + u.id)).slice(0, 3); if (D.length) o.push({ keys: D.map(u => `d:${id}:${u.id}`), title: `${APP[id].name}のふだんの演習`, why: `${J(D)}は、何度か解いても正解が半分ほどです。もう一度、解説からやり直す予定を入れます。`, add: redo(id, D) });
   }
+  const NB = s.books.filter(b => !seen('b:' + b.id) && s.set.on.includes(b.s) && b.done < b.total && !isPast(b) && !M.items.some(x => x.k === 'book' && x.b === b.id)); if (NB.length && M.sig === sig(s)) o.push({ keys: NB.map(b => 'b:' + b.id), title: '教材を計画に入れます', why: `${NB.slice(0, 3).map(b => `「${b.name}」`).join('')}${NB.length > 3 ? `ほか${NB.length - 3}冊` : ''}を、使う時期の月へ割りふります。`, add: [], redo: 1 });
   const late = progress(s).late, lk = 'l:' + now; if (late >= 3 && !seen(lk) && M.sig === sig(s)) o.push({ keys: [lk], title: `先月までの${late}単元が残っています`, why: '残った分をふくめて、これからの月を組み直します。1か月につめこまず、全体にならします。', add: [], redo: 1 });
   return o;
 }
 export const pending = (s = state()) => proposals(s).filter(x => !x.quiet);
-const keepers = s => { const now = monthOf(today()); return s.master.items.filter(x => x.m !== LATER && (x.fix || ['redo', 'retry', 'own', 'boost'].includes(x.k)) && (x.m >= now || !doneOf(x, s))).map(x => x.m < now ? { ...x, m: now } : x); };
+const keepers = s => { const now = monthOf(today()); return s.master.items.filter(x => x.m !== LATER && x.k !== 'book' && (x.fix || ['redo', 'retry', 'own', 'boost'].includes(x.k)) && (x.m >= now || !doneOf(x, s))).map(x => x.m < now ? { ...x, m: now } : x); };
 /** 過ぎた月は記録として残し、これからの月だけ作り直す */
 function rebuild(s, extra = []) { const now = monthOf(today()), old = s.master.items.filter(x => x.m < now && doneOf(x, s)), K = [...keepers(s), ...extra], N = make(s, K, old); if (!N) return null; const ids = new Set(N.map(x => x.id)); return [...old.filter(x => !ids.has(x.id)), ...N]; }
 export function apply(L) {
-  const s = state(), M = s.master, add = L.flatMap(p => p.add).map(x => ({ id: newId(), src: 'fix', ...x })), prev = { items: M.items, seen: M.seen, sig: M.sig, log: M.log }, seen = { ...M.seen }; for (const p of L) for (const k of p.keys) seen[k] = 1;
+  const s = state(), M = s.master, add = L.flatMap(p => p.add).map(x => ({ id: newId(), src: 'fix', ...x })), prev = keepOf(M), seen = { ...M.seen }; for (const p of L) for (const k of p.keys) seen[k] = 1;
   const items = L.some(p => p.redo) ? rebuild(s, add) : [...M.items, ...add]; if (!items) return false; const now = Date.now(), log = [...L.filter(p => !p.quiet).map(p => ({ t: now, title: p.title, why: p.why, n: p.add.length })), ...M.log].slice(0, 80); put(s, items, { seen, log, prev, ...(L.some(p => p.redo) ? { sig: sig(s) } : {}) }); return true;
 }
 export function skip(p) { const s = state(), M = s.master, seen = { ...M.seen }; for (const k of p.keys) seen[k] = 1; put(s, M.items, { seen, ...(p.redo && !p.keys.length ? { sig: sig(s) } : {}) }); }
 export function undo() { const s = state(), p = s.master?.prev; if (!p) return false; put(s, p.items, { ...p, prev: null }); return true; }
-export function rework() { const s = state(), M = s.master, prev = { items: M.items, seen: M.seen, sig: M.sig, log: M.log }, items = rebuild(s); if (!items) return false; put(s, items, { prev, sig: sig(s), log: [{ t: Date.now(), title: 'これからの月を組み直しました', why: '', n: 0 }, ...M.log].slice(0, 80) }); return true; }
+export function rework() { const s = state(), M = s.master, prev = keepOf(M), items = rebuild(s); if (!items) return false; put(s, items, { prev, sig: sig(s), log: [{ t: Date.now(), title: 'これからの月を組み直しました', why: '', n: 0 }, ...M.log].slice(0, 80) }); return true; }
 /** 自分で足す・直す・消す。動かしたものは、組み直しても動かない */
 export function edit(id, x) { const s = state(), M = s.master, has = id && M.items.some(y => y.id === id); put(s, has ? x ? M.items.map(y => y.id === id ? { ...y, ...x, fix: 1 } : y) : M.items.filter(y => y.id !== id) : x ? [...M.items, { id: newId(), src: 'own', fix: 1, ...x }] : M.items, {}); }
 export const legOfMonth = (m, s = state()) => legs(s.set).find(x => m + '-15' <= x.to) || legs(s.set).at(-1);
-export const nameOf = x => x.u ? UN(x)?.name || '' : x.name || KIND[x.k][0];
+export const nameOf = x => x.k === 'book' ? `${bookOf(x)?.name || x.name} ${x.from}〜${x.to}${bookOf(x)?.unit || ''}` : x.u ? UN(x)?.name || '' : x.name || KIND[x.k][0];
+/** 1か月の中身を、週ごとにならす [{ from, to, L: [{ s, name }] }] */
+export function weeksOf(m, s = state()) {
+  const d0 = today(), a = m + '-01' < d0 ? d0 : m + '-01', b = lastD(m) > s.set.exam ? s.set.exam : lastD(m); if (a > b) return []; const W = Math.max(1, Math.round((between(a, b) + 1) / 7)), o = Array.from({ length: W }, (_, i) => ({ from: addDays(a, i * 7), to: i === W - 1 ? b : addDays(a, i * 7 + 6), L: [] }));
+  for (const id of s.set.on) {
+    const I = (s.master?.items || []).filter(x => x.s === id && x.m === m && live(x, s) && !doneOf(x, s)), U = I.filter(x => x.u), one = I.filter(x => !x.u && (KIND[x.k][1] || x.k === 'own')).flatMap(x => Array(Math.max(1, (x.n || 1) - countOf(x, s))).fill(nameOf(x))), cost = U.map(x => costOf(UN(x), s) / (x.k === 'redo' ? 2 : 1)), T = cost.reduce((p, q) => p + q, 0); let c = 0;
+    U.forEach((x, i) => { o[Math.min(W - 1, Math.floor(c / T * W))].L.push({ s: id, name: nameOf(x) }); c += cost[i]; });
+    for (const x of I.filter(x => x.k === 'book')) { const p = Math.max(x.from - 1, bookOf(x, s).done), n = x.to - p; for (let i = 0; i < W; i++) { const f = p + Math.round(n * i / W), t = p + Math.round(n * (i + 1) / W); if (t > f) o[i].L.push({ s: id, name: nameOf({ ...x, from: f + 1, to: t }) }); } }
+    one.forEach((name, i) => o[Math.min(W - 1, Math.floor((i + 1) * W / (one.length + 1)))].L.push({ s: id, name })); for (const x of I.filter(x => ['again', 'boost', 'hsx'].includes(x.k))) for (const w of o) w.L.push({ s: id, name: `${nameOf(x)}(${Math.max(10, Math.round(x.min / W / 10) * 10)}分)` });
+  } return o;
+}
+/** 教材ごとの予定 [{ b, from 月, to 月, later 入りきらない }] */
+export const shelf = (s = state()) => s.books.map(b => { const L = (s.master?.items || []).filter(x => x.k === 'book' && x.b === b.id), I = L.filter(x => x.m !== LATER).map(x => x.m).sort(); return { b, from: I[0] || '', to: I.at(-1) || '', later: L.some(x => x.m === LATER) }; }).filter(x => x.from || x.later);

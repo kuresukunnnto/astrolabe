@@ -24,6 +24,8 @@ const ASK = () => [
   ['学校の定期テストも大事にしますか', '推薦を考えているなら「大事にする」がおすすめです。計画の「予定」に入れたテストの10日前から、範囲の勉強を入れます。', one('test', [[1, '大事にする'], [0, '受験勉強を優先する']])],
   ['ほかに伝えておきたいこと', '「Claudeと立てる」の相談の文に入ります。自動の計画には使いません。', `<textarea data-hw rows="4" maxlength="300" placeholder="例：水曜は習い事で疲れやすい。古文だけ極端に苦手。" aria-label="伝えておきたいこと">${esc(q().wish || '')}</textarea>`],
 ];
+/** 質問の欄だけを出す(全体計画の「より詳細」で使う)。i は ASK の順番 */
+export const partHTML = i => { const [t, why, html] = ASK()[i]; return `<section><h2>${t}</h2>${why ? `<p class="lead">${why}</p>` : ''}${html}</section>`; };
 let at = 0;
 export function page(main) {
   const L = ASK(), n = L.length; at = Math.max(0, Math.min(n, at));
