@@ -6,9 +6,11 @@ import { latestReal } from './score.js';
 export const ctDate = y => { const d = new Date(y, 0, 13); d.setDate(13 + (6 - d.getDay() + 7) % 7); return iso(d); };
 /** 受験の年(1〜3月に受ける年)。4月以降の日付なら次の年 */
 export const examYear = s => { const d = at(s); return d.getMonth() >= 3 ? d.getFullYear() + 1 : d.getFullYear(); };
+/** 共通テストの1日目。自分で入れた日が本番の年のものなら、それを使う。受けないときや、本番より後になるときは空 */
+export const ctOf = (set = state().set) => { if (!set.exam || !set.ct) return ''; const y = examYear(set.exam), d = set.ctd && examYear(set.ctd) === y ? set.ctd : ctDate(y); return d <= set.exam ? d : ''; };
 /** 航路の区間 [名前, 終わりの日, ねらい, 教科ごとの重み, 教科ごとのひとこと] */
 export function legs(set = state().set) {
-  if (!set.exam) return []; const y = examYear(set.exam), ct = ctDate(y);
+  if (!set.exam) return []; const y = examYear(set.exam), ct = ctOf(set) || ctDate(y);
   const L = [
     ['中学範囲を固める', `${y - 3}-03-31`, '高校で使う土台の穴を、先に全部ふさぐ時期です。', { math: 4, eng: 4, jpn: 2, hist: 2, sci: 1, info: 0 }, { math: '中学の総点検で弱い型をつぶす', eng: '中1・2の文法から中3の長文へ', jpn: '口語文法と、やさしい文章を読み切る', hist: '中学の地理・歴史・公民を1周', sci: '中学理科の弱い単元だけ' }],
     ['高1 英数国の土台', `${y - 2}-03-31`, '時間のかかる英語と数学に、いちばん多く使う時期です。', { math: 4, eng: 4, jpn: 3, hist: 1, sci: 1, info: 0 }, { math: '数I・Aを例題から発展まで', eng: '高1の文法と、週に3本の長文', jpn: '古典文法と句形を先に終わらせる', hist: '授業の範囲をその週のうちに確かめる', sci: '授業の復習' }],
@@ -76,7 +78,7 @@ export function tasks(d = today()) {
   for (const b of s.books) { const q = bookToday(b, d); if (b.done < b.total || b.log?.[d] !== undefined) T.push({ type: 'book', key: `${d}:b-${b.id}`, id: b.s, b, q, done: q.ok }); } return { off: !!s.off[d], cap: x?.cap || 0, list: T };
 }
 /** 予定。自分で入れたものに、本番と共通テストを足す */
-export function events(s = state()) { const o = s.ev.map(e => ({ ...e })); if (s.set.exam) { if (s.set.ct) { const c = ctDate(examYear(s.set.exam)); if (c < s.set.exam) o.push({ id: '', date: c, name: '大学入学共通テスト', kind: 'exam', auto: 1 }); } o.push({ id: '', date: s.set.exam, name: s.goals[0] ? `${s.goals[0].name} 本番` : '本番', kind: 'exam', auto: 1 }); } for (const g of s.goals.slice(1)) if (g.date) o.push({ id: '', date: g.date, name: g.name, kind: 'exam', auto: 1 });
+export function events(s = state()) { const o = s.ev.map(e => ({ ...e })); if (s.set.exam) { { const c = ctOf(s.set); if (c && c < s.set.exam) o.push({ id: '', date: c, name: '大学入学共通テスト', kind: 'exam', auto: 1 }); } o.push({ id: '', date: s.set.exam, name: s.goals[0] ? `${s.goals[0].name} 本番` : '本番', kind: 'exam', auto: 1 }); } for (const g of s.goals.slice(1)) if (g.date) o.push({ id: '', date: g.date, name: g.name, kind: 'exam', auto: 1 });
   // 出願の表に入れた日。同じ本番がもうあれば重ねない
   const add = (date, name, kind) => { if (date) o.push({ id: '', date, name, kind, auto: 1 }); };
   for (const x of s.apply) { if (!x.sent) add(x.close, `${x.name} 出願の締切`, 'apply'); if (!(x.kind === 'ct' && o.some(e => e.name === '大学入学共通テスト')) && x.kind !== 'kr' && !o.some(e => e.kind === 'exam' && e.date === x.exam && (e.name.includes(x.name) || x.name.includes(e.name.replace(' 本番', ''))))) add(x.exam, `${x.name} 試験`, 'exam'); add(x.result, `${x.name} 発表`, 'apply'); add(x.pay, `${x.name} 入学手続きの締切`, 'apply'); }

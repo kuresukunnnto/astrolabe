@@ -97,7 +97,9 @@ export function streak(d = today()) { let n = 0; if (!studied(d)) d = addDays(d,
 
 /* ---------- まとめてバックアップ ---------- */
 export const rawApps = () => { const o = {}; for (const a of APPS) { const r = localStorage.getItem(a.key); if (r) o[a.key] = r; } return o; };
+/** 共通の設定から計画が自動でできただけで、まだ1問も解いていない記録 */
+const blank = raw => { try { const j = JSON.parse(raw); return j?.v === 1 && !!j.settings?.sh && (!j.plan || !!j.plan.auto && !Object.keys(obj(j.plan.done)).length) && ['skills', 'hard', 'ess', 'wrong', 'fav', 'cards', 'ex', 'bk', 'read', 'draft', 'prf', 'nj', 'kt', 'days', 'miss', 'mocks'].every(k => !Object.keys(j[k] || {}).length); } catch { return false; } };
 /** 記録がまだない端末にだけ書きもどす。すでに記録があるアプリは false を返し、何もしない */
-export function restoreApp(id, raw) { const a = APP[id]; if (localStorage.getItem(a.key) !== null) return false; const j = JSON.parse(raw); if (!j || j.v !== 1) return false; localStorage.setItem(a.key, raw); return true; }
+export function restoreApp(id, raw) { const a = APP[id], cur = localStorage.getItem(a.key); if (cur !== null && !blank(cur)) return false; const j = JSON.parse(raw); if (!j || j.v !== 1) return false; localStorage.setItem(a.key, raw); return true; }
 /** そのアプリの「記録」から読みこめる形のファイル */
 export const appFile = (id, raw) => JSON.stringify({ app: APP[id].app, at: new Date().toISOString(), data: JSON.parse(raw) });

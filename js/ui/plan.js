@@ -3,13 +3,14 @@ import { $, esc, icon, head, tabs, tabOf, hm, md, ymd, far, form, ask, toast } f
 import * as st from '../core/store.js';
 import { APPS, APP, LINES, planOf, secOf } from '../core/apps.js';
 import { cardHTML } from './claude.js';
-import { week, weights, legs, legNow, events, bookToday, ctDate, examYear } from '../core/plan.js';
+import { week, weights, legs, legNow, events, bookToday, ctOf } from '../core/plan.js';
+import * as share from '../core/share.js';
 const S = st.state, W = ['日', '月', '火', '水', '木', '金', '土'];
 export const subjOpts = (cur, all) => (all ? APPS : APPS.filter(a => S().set.on.includes(a.id) || a.id === cur)).map(a => `<option value="${a.id}"${a.id === cur ? ' selected' : ''}>${a.subj}</option>`).join('');
 export const evRow = (e, act = true) => { const n = st.between(st.today(), e.date), k = { exam: '本番', mock: '模試', test: '定期テスト', other: '予定', apply: '出願・手続き' }[e.kind] || '予定'; return `<li class="ev k-${e.kind}"><time>${far(e.date, st.today())}</time><div><b>${esc(e.name)}</b><span>${k}${n > 0 ? `　あと${n}日` : n === 0 ? '　きょう' : ''}</span></div>${act && !e.auto ? `<button class="ib" data-evdel="${e.id}" aria-label="${esc(e.name)}を消す">${icon('trash')}</button>` : ''}</li>`; };
 export function page(main) {
   const t = tabOf('plan', 'w'), s = S(), leg = legNow();
-  main.innerHTML = head('計画', s.set.exam ? `本番 ${ymd(s.set.exam)}　あと${Math.max(0, st.between(st.today(), s.set.exam))}日` : '本番の日から、いまやることを決めます') + `<div class="wrap">${tabs('plan', [['w', '今週'], ['l', '航路'], ['b', '教材'], ['e', '予定']], t)}${!s.set.exam ? '<section class="call"><h2>航路を引く</h2><p>本番の日と、1日に使える時間を決めると、3年先でも今週の割りふりまで出ます。</p><a class="btn pri" href="#setup">設定する</a></section>' : ''}${{ w: weekTab, l: legTab, b: bookTab, e: evTab }[t](leg)}</div>`;
+  main.innerHTML = head('計画', s.set.exam ? `本番 ${ymd(s.set.exam)}　あと${Math.max(0, st.between(st.today(), s.set.exam))}日` : '本番の日から、いまやることを決めます') + `<div class="wrap">${tabs('plan', [['w', '今週'], ['l', '航路'], ['b', '教材'], ['e', '予定']], t)}${!s.set.exam ? '<section class="call"><h2>航路を引く</h2><p>本番の日と、1日に使える時間を決めると、3年先でも今週の割りふりまで出ます。</p><a class="btn pri" href="#all">志望校と日程を設定する</a></section>' : ''}${{ w: weekTab, l: legTab, b: bookTab, e: evTab }[t](leg)}</div>`;
 }
 let wk = 0;
 function weekTab(leg) {
@@ -22,7 +23,7 @@ function weekTab(leg) {
 function legTab(leg) {
   const L = legs(), d = st.today(), P = APPS.map(a => [a, planOf(a.id)]), ex = S().set.exam; if (!L.length) return '';
   return `<section><h2>本番までの航路</h2><ol class="legs">${L.map(x => `<li class="${x === leg || x.name === leg?.name ? 'now' : x.to < d ? 'past' : ''}"><h3>${esc(x.name)}</h3><p class="dt">${x.from ? md(x.from).replace(/\(.+/, '') + ' ' : ''}〜 ${ymd(x.to)}</p><p>${x.aim}</p>${x.name === leg?.name ? `<dl>${APPS.filter(a => S().set.on.includes(a.id) && x.tip[a.id]).map(a => `<div class="s-${a.id}"><dt>${a.subj}</dt><dd>${x.tip[a.id]}</dd></div>`).join('')}</dl>` : ''}</li>`).join('')}</ol><p class="lead">現役で受ける場合の、学年に合わせた目安です。</p></section>
-  <section><h2>各アプリの計画</h2><ul class="rows">${P.map(([a, p]) => `<li class="s-${a.id}"><a href="#a-${a.id}-plan"><b>${a.full}</b><span>${p ? `試験日 ${ymd(p.date)}${ex && p.date !== ex ? '　<em class="warn">Astrolabeの本番とちがいます</em>' : ''}` : 'まだ計画がありません'}</span></a></li>`).join('')}</ul><p class="lead">各アプリの計画には、単元ごとの細かい予定があります。試験日をここにそろえておくと、両方の進み方が合います。</p></section>`;
+  <section><h2>各アプリの計画</h2><ul class="rows">${P.map(([a, p]) => { const w = share.status(a.id), d = share.dateFor(a.id) || (['sci', 'info'].includes(a.id) && ctOf()) || ex; return `<li class="s-${a.id}"><a href="#a-${a.id}-plan"><b>${a.full}</b><span>${p ? `試験日 ${ymd(p.date)}${w[0] === 'wait' ? '　次に開いたときに変わります' : ex && p.date !== d ? '　<em class="warn">Astrolabeの設定とちがいます</em>' : ''}` : w[0] === 'wait' ? '開くと計画ができます' : 'まだ計画がありません'}</span></a></li>`; }).join('')}</ul><div class="row"><a class="btn" href="#all">志望校と日程を一括で設定</a></div><p class="lead">理科基礎と情報Ⅰは、共通テストの日に合わせます。</p></section>`;
 }
 export const bookRow = b => { const q = bookToday(b), p = b.total ? b.done / b.total * 100 : 0; return `<li class="s-${b.s}"><div class="bh"><b>${esc(b.name)}</b><button class="ib" data-bked="${b.id}" aria-label="${esc(b.name)}を直す">${icon('pen')}</button></div><div class="mt"><i style="width:${p}%"></i></div><p>${b.done} / ${b.total}${esc(b.unit)}${b.done >= b.total ? '　終わりました' : `　きょうは${q.to}${esc(b.unit)}まで${q.late ? '　<em class="warn">目標の日を過ぎています</em>' : b.by ? `　${md(b.by)}に終わるペース` : ''}`}</p>${b.done < b.total ? `<div class="row"><button class="btn sm" data-bkto="${b.id}|${q.to}"${q.ok ? ' disabled' : ''}>${q.ok ? 'きょうの分は終わり' : `${q.to}${esc(b.unit)}まで進めた`}</button><button class="btn sm gh2" data-bkask="${b.id}">進んだ所を入れる</button></div>` : ''}</li>`; };
 function bookTab() { const L = S().books; return `<section><h2>手持ちの教材</h2>${L.length ? `<ul class="books">${L.map(bookRow).join('')}</ul>` : '<p class="empty">単語帳や問題集など、紙の教材を入れると、終わらせたい日から1日の量を出します。</p>'}<button class="btn" data-bked="">教材を足す</button><p class="lead">何を買うか迷ったら、<a href="#books">参考書ガイド</a>へ。アプリで足りる所と、本が要る所を分けて出します。</p></section>`; }
@@ -31,8 +32,9 @@ function evTab() { const L = events(), d = st.today(), F = L.filter(e => e.date 
 export function setup(main) {
   const s = S().set, y = new Date().getFullYear(), now = weights(), auto = !s.w;
   main.innerHTML = head('航路の設定', 'いつでも変えられます', true) + `<div class="wrap set">
+  <section><h2>志望校と日程</h2><p>志望校・本番の日・共通テストの日・科目は、一括設定で決めると、6つのアプリの計画にも入ります。</p><a class="btn pri" href="#all">一括設定をひらく</a></section>
   <section><h2>本番の日</h2><div class="chips">${[1, 2, 3, 4].map(i => `<button class="chip" data-sy="${y + i}" aria-pressed="${s.exam.startsWith(String(y + i))}">${y + i}年春</button>`).join('')}</div><label class="fd">日付<input type="date" data-s="exam" value="${s.exam}"></label><p class="lead">志望校の試験日です。年を押すと、国公立大の前期日程に多い2月25日が入ります。</p>
-    <label class="ck"><input type="checkbox" data-s="ct"${s.ct ? ' checked' : ''}>共通テストを受ける${s.exam ? `(${ymd(ctDate(examYear(s.exam)))}ごろ)` : ''}</label></section>
+    <label class="ck"><input type="checkbox" data-s="ct"${s.ct ? ' checked' : ''}>共通テストを受ける${ctOf(s) ? `(${ymd(ctOf(s))}${s.ctd ? '' : 'ごろ'})` : ''}</label></section>
   <section><h2>1日に使える時間(分)</h2><div class="mins">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><b>${W[i]}</b><input type="number" inputmode="numeric" min="0" max="900" step="10" data-min="${i}" value="${s.mins[i]}" aria-label="${W[i]}曜日の分"></label>`).join('')}</div><p class="lead">家や塾で自分の勉強に使える時間です。少なめに入れるほうが続きます。</p></section>
   <section><h2>教科と科目</h2><div class="chips">${APPS.map(a => `<button class="chip s-${a.id}" data-on="${a.id}" aria-pressed="${s.on.includes(a.id)}">${a.subj}</button>`).join('')}</div>
     ${[['hist', '地歴公民で受ける科目'], ['sci', '理科基礎で受ける科目']].filter(([k]) => s.on.includes(k)).map(([k, n]) => `<h3>${n}</h3><div class="chips">${Object.entries(LINES[k]).filter(([l]) => !(k === 'sci' && l === 'j')).map(([l, x]) => `<button class="chip s-${k}" data-sub="${k}|${l}" aria-pressed="${s.subs[k].includes(l)}">${x}</button>`).join('')}</div>`).join('')}<p class="lead">選ばないうちは、全部の科目を数えます。</p>
