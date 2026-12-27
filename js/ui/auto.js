@@ -11,14 +11,24 @@ const num = (k, v, ph = '', x = '') => `<input type="number" inputmode="decimal"
 function goalHTML() {
   const G = S().goals, g = G[0], t = au.target(g); if (!g) return '<p class="empty">先に、受ける年と志望校を決めます。</p><a class="btn pri" href="#all">志望校と日程を設定する</a>';
   return `<p><small>第1志望</small><br><b class="agn">${esc(g.name)}</b>${S().set.exam ? `<br>本番 ${ymd(S().set.exam)}` : ''}</p>${S().set.exam ? '' : '<p class="empty">受ける年がまだ決まっていません。</p>'}<a class="btn sm" href="#all">志望校や受ける年を変える</a>
-    <h3>難しさ(偏差値)</h3><div class="chips">${BANDS.map(([n], i) => chip('auband', i, t && t.by !== 'self' && t.band === i, n)).join('')}</div><label class="fd">目標の偏差値を自分で決める${num('audev', g.dev, t ? String(t.dev) : '')}</label>
+    ${bandHTML()}`;
+}
+/** 志望校の難しさ */
+export function bandHTML() {
+  const g = S().goals[0], t = au.target(g); if (!g) return ''; return `<h3>難しさ(偏差値)</h3><div class="chips">${BANDS.map(([n], i) => chip('auband', i, t && t.by !== 'self' && t.band === i, n)).join('')}</div><label class="fd">目標の偏差値を自分で決める${num('audev', g.dev, t ? String(t.dev) : '')}</label>
     <p class="lead">${t?.by === 'band' ? `河合塾の${LEVEL_YEAR}年度入試の予想(2026年11月時点)を、5きざみに丸めた目安です。` : t ? '自分で決めた目標です。' : 'この学部の目安は入っていません。近いものを選んでください。'}くわしい数字は<a href="${SRC}" target="_blank" rel="noopener">河合塾の一覧</a>で確かめられます。計画では、帯のいちばん上を目ざします。</p>`;
 }
-function nowHTML() {
-  const m = au.me(), n = au.now(), hs = m.src === 'hs';
+const SRC_N = { hs: '高校の偏差値', mock: '模試の偏差値', jm: '模試の点数', none: '入れずに始める' };
+/** 中学生: 高校受験の模試の点数 */
+function jmHTML(m, n) {
+  const f = (k, x, t, ph = '') => `<label><small>${t}</small><input type="number" inputmode="decimal" min="0" max="999" step="any" data-jm="${k}|${x}" value="${m.jm.r?.[k]?.[x] ?? ''}" placeholder="${ph}" aria-label="${au.JM[k]}の${t}"></label>`;
+  return `<p>いちばん新しい模試の成績表を見ながら入れてください。偏差値が書いてあれば、それだけでも計算できます。</p><div class="jms">${Object.keys(au.JM).map(k => `<div class="s-${k}"><b>${au.JM[k]}</b>${f(k, 's', '得点')}${f(k, 'm', '満点', '100')}${f(k, 'a', '平均点')}${f(k, 'd', '偏差値')}</div>`).join('')}</div><label class="fd">5教科の偏差値(あれば)<input type="number" inputmode="decimal" min="20" max="90" step="0.1" data-jmall value="${m.jm.all || ''}" placeholder="例：56"></label>${n?.by === 'jm' ? `<p>大学受験の模試なら、いまは<b>${n.dev}前後</b>と見て計算します。</p>` : ''}<p class="lead">平均点がないときは55%とみなすので、ずれが大きくなります。高校受験と大学受験の偏差値は受ける人の集まりがちがい、決まった換算もありません。高校に入って模試を受けたら、「模試」に入れ直してください。</p>`;
+}
+export function nowHTML() {
+  const m = au.me(), n = au.now(), K = au.SRCS[m.kind] || ['mock', 'hs'], src = K.includes(m.src) ? m.src : K[0], hs = src === 'hs', chu = m.kind === 'chu';
   return `${n?.by === 'mock' ? `<p>「模試」に入れた成績から、いまの偏差値は<b>${n.dev}</b>です。新しい成績を入れると、自動で変わります。</p><a class="btn sm" href="#edit-new">模試の成績を足す</a>` : ''}
-    <div class="chips">${chip('ausrc', 'mock', !hs, '模試の偏差値')}${chip('ausrc', 'hs', hs, '高校の偏差値')}</div>
-    ${hs ? `<label class="fd">通っている高校の偏差値${num('auhs', m.hs, '例：58')}</label><h3>学校の中での位置</h3><div class="chips">${[[1, '上のほう'], [0, '真ん中くらい'], [-1, '下のほう']].map(([v, t]) => chip('aupos', v, m.pos === v, t)).join('')}</div>
+    <div class="chips">${K.map(k => chip('ausrc', k, src === k, k === 'hs' && chu ? '行く予定の高校の偏差値' : SRC_N[k])).join('')}</div>
+    ${src === 'none' ? '<p>偏差値は入れなくて大丈夫です。土台の単元から始めて、解いた結果や模試の成績が入るたびに、計画を直していきます。</p><p class="lead">先の範囲まで終わっている教科があれば、「どこまで進んでいますか」で答えると、その続きから始まります。差の計算には、測るまでの仮の数字(42.5)を使います。</p>' : src === 'jm' ? jmHTML(m, n) : hs ? `<label class="fd">${chu ? '行く予定の高校' : '通っている高校、または行く予定の高校'}の偏差値${num('auhs', m.hs, '例：58')}</label><h3>学校の中での位置</h3><div class="chips">${[[1, '上のほう'], [0, '真ん中くらい'], [-1, '下のほう']].map(([v, t]) => chip('aupos', v, m.pos === v, t)).join('')}</div>
       <p class="lead">${n?.by === 'hs' ? `大学受験の模試なら、<b>${n.dev}前後</b>と見て計算します。` : ''}高校の偏差値と大学受験の偏差値は、受ける人の集まりがちがうので、同じ数字ではくらべられません。大学受験では、ふつう低く出ます。前後5くらいはずれる推定なので、模試を受けたら入れ直してください。</p>${['tei', 'tsu', 'kou'].includes(m.kind) ? '<p class="lead">定時制・通信制などでは、学校の偏差値がいまの学力と合わないことがあります。1回でも模試を受けていれば、そちらがおすすめです。</p>' : ''}`
     : `<label class="fd">全体(3教科や5教科)の偏差値${num('auall', m.all, '例：52.5')}</label><h3>教科ごと(わかるものだけ)</h3><div class="aus">${APPS.filter(a => S().set.on.includes(a.id)).map(a => `<label class="s-${a.id}"><b>${a.subj}</b><input type="number" inputmode="decimal" min="20" max="90" step="0.1" data-ausub="${a.id}" value="${m.sub[a.id] || ''}" aria-label="${a.subj}の偏差値"></label>`).join('')}</div>
       <p class="lead">志望校の目安は、河合塾の全統模試に合わせた数字です。進研模試は高めに出やすいなど、模試によって物差しがちがい、決まった換算はありません。ほかの模試なら、その成績表にある志望校の判定の偏差値を「目標の偏差値」に入れると、正しくくらべられます。</p>`}`;
@@ -27,7 +37,7 @@ const rowMin = p => `<ol class="auw">${WD.map(d => `<li${au.me().cls.includes(d)
 const SAY = ['いまの力を落とさずに、過去問や二次の形に時間を回せます。', '毎日続ければ届く見こみのある差です。英語と数学を切らさないのが大事です。', '休む週が続くと足りなくなります。模試のたびに差を見直しましょう。', '1年で大きく伸ばす計画です。使える時間を増やすか、科目をしぼることも考えてください。', 'この期間で伸ばすには、かなり大きな差です。受ける年、科目の少ない方式、ほかの志望校も並べて考えるのをおすすめします。'];
 function planHTML(p) {
   const m = au.me(), w = weights(), on = au.active(), L = legs().filter(x => x.to >= st.today()), A = APPS.filter(a => S().set.on.includes(a.id)), others = S().goals.slice(1).map(g => [g, au.target(g)]).filter(x => x[1]), lo = Math.min(p.n.dev, p.t.dev) - 5, hi = Math.max(p.n.dev, p.t.dev) + 5, pos = v => (v - lo) / (hi - lo) * 100;
-  return `<div class="aug" role="img" aria-label="いま${p.n.dev}、目標${p.t.dev}"><i style="left:${pos(Math.min(p.n.dev, p.t.dev))}%;right:${100 - pos(Math.max(p.n.dev, p.t.dev))}%"></i><u style="left:${pos(p.n.dev)}%"></u><u class="t" style="left:${pos(p.t.dev)}%"></u></div><div class="aun"><div><small>いま${p.n.rough ? '(推定)' : ''}</small><b>${p.n.dev}</b></div><div><small>${p.gap > 0 ? '差' : '余裕'}</small><b>${Math.abs(p.gap)}</b></div><div><small>目標</small><b>${p.t.dev}</b></div></div>
+  return `<div class="aug" role="img" aria-label="いま${p.n.dev}、目標${p.t.dev}"><i style="left:${pos(Math.min(p.n.dev, p.t.dev))}%;right:${100 - pos(Math.max(p.n.dev, p.t.dev))}%"></i><u style="left:${pos(p.n.dev)}%"></u><u class="t" style="left:${pos(p.t.dev)}%"></u></div><div class="aun"><div><small>いま${p.n.by === 'none' ? '(仮)' : p.n.rough ? '(推定)' : ''}</small><b>${p.n.dev}</b></div><div><small>${p.gap > 0 ? '差' : '余裕'}</small><b>${Math.abs(p.gap)}</b></div><div><small>目標</small><b>${p.t.dev}</b></div></div>
     <h3>${au.HARD[p.hard]}</h3><p>${p.gap > 0 && p.left >= 365 ? `本番まで${p.left}日。1年に${p.pace}ずつ上げる計算です。` : `本番まで${p.left}日。`}${SAY[p.hard]}</p>${others.length ? `<p class="lead">${others.map(([g, t]) => { const d = Math.round((t.dev - p.n.dev) * 10) / 10; return `${esc(g.name)}: ${d > 0 ? `差${d}` : '届いています'}`; }).join('　')}</p>` : ''}
     <h3>1日の時間</h3>${rowMin(p)}${p.goal.some((v, d) => v > p.mins[d]) ? `<p>いまの勉強時間から少しずつ増やして、最後は${p.goal[1] === p.goal[0] ? `1日${p.goal[0]}分` : `月曜${p.goal[1]}分・日曜${p.goal[0]}分`}まで上げます。</p>` : ''}<p class="lead">週に${hm(p.week * 60)}、使える時間の${p.full}%です。本番が近づくと、自動で増えていきます。${m.hand && on ? 'いまは、設定で自分で変えた時間を使っています。' : ''}</p>
     <h3>教科の進め方</h3><ul class="aup">${A.map(a => { const [v, why] = au.adj(a.id), lv = au.levelOf(a.id, p.n); return `<li class="s-${a.id}"><div><b>${a.subj}</b><em>${au.LV[lv]}</em></div><p>${au.HOW[a.id][lv]}</p>${v ? `<small>${v > 0 ? '時間を増やす' : '時間を減らす'}: ${why}</small>` : ''}</li>`; }).join('')}</ul>${on ? `<p class="lead">いまの配分は ${A.filter(a => w[a.id]).map(a => `${a.subj}${w[a.id]}`).join('・')} です。</p>` : ''}
@@ -56,6 +66,11 @@ export async function click(d) {
 }
 export function change(e) {
   const d = e.target.dataset, v = e.target.value; if (d.aucap) { au.setMe({ [d.aucap]: Math.max(0, Math.min(d.aucap === 'rep' ? 3000 : 900, Math.round(+v || 0))) }); return true; }
+  if (d.jm || d.jmall !== undefined) {
+    const x = v === '' ? '' : +v, jm = { ...au.me().jm, r: { ...au.me().jm.r } }; if (d.jmall !== undefined || d.jm.endsWith('|d')) { if (dv(v) === null) { toast('偏差値は20から90で入れてください'); return true; } }
+    if (d.jmall !== undefined) jm.all = x; else { const [k, f] = d.jm.split('|'), y = { ...jm.r[k], [f]: x === '' ? '' : Math.max(0, Math.min(999, x)) }; if (f !== 'd' && +y.s > (+y.m || 100)) { toast('得点が満点をこえています'); return true; } if (f !== 'd' && +y.a > (+y.m || 100)) { toast('平均点が満点をこえています'); return true; } jm.r[k] = y; }
+    au.setMe({ jm, src: 'jm', mt: st.today() }); return true;
+  }
   if (![d.audev, d.auhs, d.auall, d.ausub].some(x => x !== undefined)) return false; const x = dv(v); if (x === null) { toast('偏差値は20から90で入れてください'); return true; }
   if (d.audev !== undefined) { const g = S().goals[0]; if (g) st.put('goals', { ...g, dev: x }); } else if (d.auhs !== undefined) au.setMe({ hs: x, mt: st.today() }); else if (d.auall !== undefined) au.setMe({ all: x, mt: st.today() }); else { const sub = { ...au.me().sub }; if (x) sub[d.ausub] = x; else delete sub[d.ausub]; au.setMe({ sub, mt: st.today() }); } return true;
 }

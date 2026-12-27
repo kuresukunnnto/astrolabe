@@ -13,16 +13,31 @@ export const FORM = {
   sotsu: ['卒業した(浪人など)', '1日を受験勉強に使える', [], 180, 540, 0],
   chu: ['中学生', '高校に入る前から準備する', [1, 2, 3, 4, 5], 120, 360, 0],
 };
-const blank = () => ({ kind: '', src: 'mock', hs: 0, pos: 0, all: 0, sub: {}, mt: '', cls: [1, 2, 3, 4, 5], a: 180, b: 480, rep: 0, on: 0, hand: 0, was: null, d0: '', q: {} });
+const blank = () => ({ kind: '', src: 'mock', hs: 0, pos: 0, all: 0, sub: {}, mt: '', cls: [1, 2, 3, 4, 5], a: 180, b: 480, rep: 0, on: 0, hand: 0, was: null, d0: '', q: {}, jm: {}, hx: '' }); // jm 高校受験の模試(中学生) / hx 高校入試の日
 export const me = (s = state()) => ({ ...blank(), ...s.set.me });
 export function setMe(x) { const s = state(); s.set.me = { ...me(s), ...x }; s.set.t = Date.now(); refresh(); save(); }
-export const setKind = k => { const f = FORM[k]; if (f) setMe({ kind: k, cls: [...f[2]], a: f[3], b: f[4], rep: f[5], ...(me().all || me().hs || Object.keys(me().sub).length ? {} : { src: k === 'zen' || k === 'chu' ? 'hs' : 'mock' }) }); };
+/** 学校の形ごとの、いまの学力の入れ方。hs 高校の偏差値 / mock 大学受験の模試 / jm 高校受験の模試の点数 / none 入れずに土台から。先頭がはじめの形 */
+export const SRCS = { zen: ['hs', 'mock'], tei: ['none', 'mock', 'hs'], tsu: ['none', 'mock', 'hs'], kou: ['none', 'mock', 'hs'], sotsu: ['mock', 'hs'], chu: ['jm', 'hs'] };
+const hasSrc = (m, k) => k === 'hs' ? !!m.hs : k === 'mock' ? !!m.all || Object.keys(m.sub).length > 0 : k === 'jm' && !!fromJm(m.jm);
+export const setKind = k => { const f = FORM[k], m = me(); if (f) setMe({ kind: k, cls: [...f[2]], a: f[3], b: f[4], rep: f[5], src: SRCS[k].includes(m.src) && hasSrc(m, m.src) ? m.src : SRCS[k].find(x => hasSrc(m, x)) || SRCS[k][0] }); };
 const real = x => { x = +x; return isFinite(x) && x >= 20 && x <= 90 ? x : 0; };
 /** 高校の偏差値(高校受験の物差し)→ 大学受験の模試の偏差値のおおよそ。大学受験は受ける人が上位にかたよるので低く出る。その差は、下の層ほど大きい */
 const HS = [[35, 32], [40, 35], [50, 42], [55, 48], [60, 54], [65, 60], [70, 66], [75, 71]];
 export function fromHs(h, pos = 0) { h = Math.max(35, Math.min(75, h)); const i = Math.min(HS.length - 2, HS.findIndex(([x], j) => j < HS.length - 1 && h <= HS[j + 1][0])), [a, b] = HS[i], [c, d] = HS[i + 1]; return Math.round(b + (h - a) / (c - a) * (d - b) + pos * 4); }
+/** 高校受験の模試の5教科 */
+export const JM = { jpn: '国語', math: '数学', eng: '英語', sci: '理科', hist: '社会' };
 /**
- * いまの学力 { dev 全体, sub 教科ごと, date いつの値か, by mock/hand/hs, rough }。わからなければ null
+ * 高校受験の模試 { all 全体の偏差値, r: { 教科: { s 得点, m 満点, a 平均点, d 偏差値 } } } → 大学受験の物差しでのおおよそ { dev, sub }
+ * 偏差値があればそれを使う。得点だけなら、平均点(なければ55%)と、散らばり20%から見積もる
+ */
+export function fromJm(j) {
+  const sub = {}, H = []; for (const k in JM) { const x = j?.r?.[k]; if (!x) continue; const m = +x.m || 100, has = x.s !== '' && x.s != null, h = real(x.d) || (has ? Math.max(30, Math.min(75, 50 + (x.s / m - (+x.a > 0 ? x.a / m : .55)) / .2 * 10)) : 0); if (h) { H.push(h); sub[k] = fromHs(h); } }
+  const all = real(j?.all) || (H.length ? H.reduce((a, b) => a + b, 0) / H.length : 0); return all ? { dev: fromHs(all), sub } : null;
+}
+/** 学力を入れずに始めるときの、仮の置き場所。土台からの単元になる */
+const BASE = 42.5;
+/**
+ * いまの学力 { dev 全体, sub 教科ごと, date いつの値か, by mock/hand/hs/jm/none, rough }。わからなければ null
  * 「模試」に入れた成績が、ここに手で入れた数字より新しければ、そちらを使う
  */
 export function now(s = state(), before = '') { // before: その日より前の模試だけで見る
@@ -32,6 +47,8 @@ export function now(s = state(), before = '') { // before: その日より前の
   if (by) return { dev: Math.round(mean * 10) / 10, sub, date, by };
   if (m.src === 'mock' && (real(m.all) || L.length)) return { dev: real(m.all) || Math.round(mean * 10) / 10, sub, date: m.mt || today(), by: 'hand' };
   if (m.src === 'hs' && real(m.hs)) return { dev: fromHs(+m.hs, m.pos), sub: {}, date: m.mt || today(), by: 'hs', rough: 1 };
+  if (m.src === 'jm') { const j = fromJm(m.jm); if (j) return { ...j, date: m.mt || today(), by: 'jm', rough: 1 }; }
+  if (m.src === 'none' && SRCS[m.kind]?.includes('none')) return { dev: BASE, sub: {}, date: m.d0 || today(), by: 'none', rough: 1 };
   return null;
 }
 /** 志望校の目標の偏差値 { dev, by: self 自分で / band 目安, band } */

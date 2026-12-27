@@ -75,17 +75,18 @@ export function steps(id, min, d = today()) {
   if (x) o.push({ k: 'mis', name: x.u.name, note: `「${x.from}」で落とした単元`, go: 'u-' + x.u.id });
   { const y = again.find(z => z !== x?.u); if (y) o.push({ k: 'redo', name: y.name, note: '全体計画のやり直し', go: 'u-' + y.id }); }
   if (u && u !== x?.u) o.push({ k: 'unit', name: u.name, note: `${u.era ? u.era + '・' : ''}新しい単元`, go: 'u-' + u.id });
-  if (min >= 60) { const j = jobs(id, monthOf(d)).find(z => !(z.k === 'ctm' && o.some(y => y.k === 'mock'))); if (j) o.push({ k: 'job', name: j.name, note: '全体計画の今月分', go: j.go }); }
+  if (min >= 60) { const j = jobs(id, monthOf(d)).find(z => z.k !== 'book' && !(z.k === 'ctm' && o.some(y => y.k === 'mock'))); if (j) o.push({ k: 'job', name: j.name, note: '全体計画の今月分', go: j.go }); }
   if (w.length && (!u || day % 2 === 0)) { const x = w[day % w.length].u; o.push({ k: 'weak', name: x.name, note: '弱い単元をもう一度', go: 'u-' + x.id }); }
   { const e = auto.testNear(d); if (e) o.unshift({ k: 'test', name: '定期テストの範囲', note: `${e.name}まで${between(d, e.date)}日`, go: '' }); }
   if (!o.length) o.push({ k: 'free', name: '好きな演習', note: '計画の単元はひと通り終わっています', go: 'drill' }); return o.slice(0, min >= 45 ? 3 : 2);
 }
 export function tasks(d = today()) {
   const s = state(), x = week(monday(d)).find(y => y.d === d), T = (x?.items || []).map(i => { const sec = secOf(i.id, d), key = `${d}:${i.id}`; return { type: 'app', key, id: i.id, min: i.min, sec, n: dayOf(i.id, d).n, done: checked(key) || sec >= i.min * 48, ai: !!i.plan, steps: i.plan ? planned(i.id, i.plan) : steps(i.id, i.min, d) }; });
-  for (const b of s.books) { const q = bookToday(b, d); if (b.done < b.total || b.log?.[d] !== undefined) T.push({ type: 'book', key: `${d}:b-${b.id}`, id: b.s, b, q, done: q.ok }); } return { off: !!s.off[d], cap: x?.cap || 0, list: T };
+  for (const b of s.books) { if (b.sta > d && b.log?.[d] === undefined) continue; const q = bookToday(b, d); if (b.done < b.total || b.log?.[d] !== undefined) T.push({ type: 'book', key: `${d}:b-${b.id}`, id: b.s, b, q, done: q.ok }); } return { off: !!s.off[d], cap: x?.cap || 0, list: T };
 }
 /** 予定。自分で入れたものに、本番と共通テストを足す */
 export function events(s = state()) { const o = s.ev.map(e => ({ ...e })); if (s.set.exam) { { const c = ctOf(s.set); if (c && c < s.set.exam) o.push({ id: '', date: c, name: '大学入学共通テスト', kind: 'exam', auto: 1 }); } o.push({ id: '', date: s.set.exam, name: s.goals[0] ? `${s.goals[0].name} 本番` : '本番', kind: 'exam', auto: 1 }); } for (const g of s.goals.slice(1)) if (g.date) o.push({ id: '', date: g.date, name: g.name, kind: 'exam', auto: 1 });
+  { const m = auto.me(s); if (m.kind === 'chu' && m.hx) o.push({ id: '', date: m.hx, name: '高校入試', kind: 'exam', auto: 1 }); }
   // 出願の表に入れた日。同じ本番がもうあれば重ねない
   const add = (date, name, kind) => { if (date) o.push({ id: '', date, name, kind, auto: 1 }); };
   for (const x of s.apply) { if (!x.sent) add(x.close, `${x.name} 出願の締切`, 'apply'); if (!(x.kind === 'ct' && o.some(e => e.name === '大学入学共通テスト')) && x.kind !== 'kr' && !o.some(e => e.kind === 'exam' && e.date === x.exam && (e.name.includes(x.name) || x.name.includes(e.name.replace(' 本番', ''))))) add(x.exam, `${x.name} 試験`, 'exam'); add(x.result, `${x.name} 発表`, 'apply'); add(x.pay, `${x.name} 入学手続きの締切`, 'apply'); }
