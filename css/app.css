@@ -157,3 +157,6 @@ body{padding:0 0 40px 92px}.framed{padding:0}#nav{inset:0 auto 0 0;width:92px;gr
 .pv{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 var(--body);background:var(--wash);padding:12px 14px;max-height:340px;overflow:auto;margin:8px 0 0}
 .cks{list-style:none;padding:0;counter-reset:c}.aiw{list-style:none;padding:0;margin:12px 0}.aiw>li{border-top:1px solid var(--rule);padding:10px 0}.aiw h3{font-size:16px;margin:0 0 4px}.aiw h3 small{color:var(--sub);font:13px var(--body);margin-left:8px}.aiw p{margin:3px 0;border-left:3px solid var(--c);padding-left:10px;font-size:15px;line-height:1.6}.aiw p small{color:var(--sub)}
 .chip[aria-pressed=true] small{color:inherit;opacity:.85}.tabs+.ck1{margin-top:18px}.set .fd+h3{margin-top:18px}
+/* 参考書ガイドの過去問とたたむ欄 */
+.fo{border-top:1px solid var(--rule)}.fo summary{padding:13px 0;font:700 17px/1.45 var(--head);cursor:pointer}.fo summary small{font:14px var(--body);color:var(--sub);margin-left:10px}.fo[open]{padding-bottom:18px}.chips+.fo,.chips+.nl{margin-top:16px}.un .btn{white-space:nowrap}.un li>div{border-left-color:var(--au)}
+.nw{white-space:nowrap}.tabs+.chips{margin-top:18px}.pu{margin:22px 0 10px}

@@ -1,6 +1,6 @@
 // 新しい版が公開されたかを調べて、切りかえる。版は公開するたびに、下の VER と version.json をそろえて上げる
 import { $, toast } from './dom.js';
-export const VER = '2026.12.27d';
+export const VER = '2026.12.27e';
 /** アプリを中で開いている途中や、入力の途中は、勝手に開き直さない */
 const busy = () => /^#(a-|edit|setup|goal|stats|book|ev|note|past|apply|focus|m-|links|course|claude)/.test(location.hash) || !!$('dialog[open]');
 let last = 0;
