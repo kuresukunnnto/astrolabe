@@ -3,7 +3,8 @@
 import { state, save, today, between } from './store.js';
 import { APPS } from './apps.js';
 import { latestReal, realOf } from './score.js';
-import { LEVEL, BANDS } from '../data/level.js';
+import { BANDS } from '../data/level.js';
+import { bandOf, guess } from './univ.js';
 /** 学校の形 [名前, 説明, 授業のある曜日, 授業のある日に使える分, ない日に使える分, 週のレポートの分] */
 export const FORM = {
   zen: ['全日制の高校', '平日は学校、放課後と休みの日に進める', [1, 2, 3, 4, 5], 180, 480, 0],
@@ -51,8 +52,10 @@ export function now(s = state(), before = '') { // before: その日より前の
   if (m.src === 'none' && SRCS[m.kind]?.includes('none')) return { dev: BASE, sub: {}, date: m.d0 || today(), by: 'none', rough: 1 };
   return null;
 }
-/** 志望校の目標の偏差値 { dev, by: self 自分で / band 目安, band } */
-export function target(g) { if (!g) return null; if (real(g.dev)) return { dev: +g.dev, by: 'self' }; const b = g.band ?? LEVEL[g.tg]; return BANDS[b] ? { dev: BANDS[b][1], by: g.band != null ? 'pick' : 'band', band: b } : null; }
+/** 自動で入る目標 { dev, by: band 候補から / name 名前から / uni 大学の名前だけから, band }。見当がつかなければ null */
+export function autoTarget(g) { if (!g) return null; const b = bandOf(g.tg), x = b === null ? guess(g.name) : { band: b, by: 'band' }; return x && { dev: BANDS[x.band][1], ...x }; }
+/** 志望校の目標の偏差値 { dev, by: self 自分で / pick 帯を選んだ / あとは autoTarget と同じ, band } */
+export function target(g) { if (!g) return null; if (real(g.dev)) return { dev: +g.dev, by: 'self' }; if (g.band != null && BANDS[g.band]) return { dev: BANDS[g.band][1], by: 'pick', band: g.band }; return autoTarget(g); }
 /** 教科の到達度 0 土台 / 1 基礎 / 2 標準 / 3 発展 */
 export const lvOf = d => d < 45 ? 0 : d < 52.5 ? 1 : d < 60 ? 2 : 3;
 export const LV = ['土台から', '基礎を固める', '標準を回す', '発展と二次型'];

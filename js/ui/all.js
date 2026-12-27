@@ -5,7 +5,9 @@ import * as share from '../core/share.js';
 import { APPS, LINES } from '../core/apps.js';
 import { ctOf, ctDate, examYear } from '../core/plan.js';
 import { FORMS } from '../core/score.js';
-import { UNIV, YEAR } from '../data/univ.js';
+import { YEAR } from '../data/univ.js';
+import { ALL as UNIV } from '../core/univ.js';
+import { autoTarget, target } from '../core/auto.js';
 const S = st.state, norm = s => String(s).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/\s/g, '');
 let q = '';
 /** 国公立と私立で、はじめの配点の形を分ける */
@@ -19,13 +21,14 @@ function setYear(y) {
 }
 /** 「政経」で「政治経済」に当たるように、とびとびの字でもよいことにする */
 const skip = (w, s) => { let i = 0; for (const c of s) if (c === w[i]) i++; return i === w.length; };
-const hits = () => { const W = q.split(/\s+/).map(norm).filter(Boolean); return W.length ? UNIV.map(u => { const full = norm(u[1]), all = full + ' ' + norm(u[4]); return [u, W.every(w => all.includes(w)) ? 2 : W.every(w => all.includes(w) || w.length > 1 && skip(w, full)) ? 1 : 0]; }).filter(([u, n]) => n && !S().goals.some(g => g.tg === u[0])).filter((x, i, L) => x[1] === Math.max(...L.map(y => y[1]))).slice(0, 12).map(x => x[0]) : []; };
-const hitHTML = () => { const L = hits(), n = q.trim(); return !n ? '' : `${L.length ? `<ul class="rows ug">${L.map(u => `<li><button data-aluniv="${u[0]}"><b>${esc(u[1])}</b><span>${u[2] ? `${YEAR}年度は${u[2].replace('-', '月')}日` : '試験日は要項で'}${u[3] ? '　共通テストを使う' : ''}</span></button></li>`).join('')}</ul>` : ''}<div class="row"><button class="btn sm" data-alfree>「${esc(n)}」をそのまま足す</button></div>`; };
+const hits = () => { const W = q.split(/\s+/).map(norm).filter(Boolean); return W.length ? UNIV.map(u => { const full = norm(u[1]), all = full + ' ' + norm(u[4]); return [u, W.every(w => all.includes(w)) ? 2 : W.every(w => all.includes(w) || w.length > 1 && skip(w, full)) ? 1 : 0]; }).filter(([u, n]) => n && !S().goals.some(g => g.tg === u[0])).filter((x, i, L) => x[1] === Math.max(...L.map(y => y[1]))).slice(0, 24).map(x => x[0]) : []; };
+const devOf = t => t ? `　<bdi class="nw">目標の偏差値 ${t.dev}</bdi>` : '';
+const hitHTML = () => { const L = hits(), n = q.trim(); return !n ? '' : `${L.length ? `<ul class="rows ug">${L.map(u => `<li><button data-aluniv="${u[0]}"><b>${esc(u[1])}</b><span>${u[2] ? `${YEAR}年度は${u[2].replace('-', '月')}日` : '試験日は要項で'}${u[3] ? '　共通テストを使う' : ''}${devOf(autoTarget({ tg: u[0], name: u[1] }))}</span></button></li>`).join('')}</ul>` : ''}<div class="row"><button class="btn sm" data-alfree>「${esc(n)}」をそのまま足す</button></div>`; };
 /** 受ける年と志望校。全体計画の「より詳細」でも使う */
 export function goalsHTML() {
   const s = S().set, G = S().goals, y = new Date().getFullYear(); return `<section><h2>受ける年</h2><div class="chips">${[y, y + 1, y + 2, y + 3, y + 4].filter(n => `${n}-02-25` > st.today()).map(n => `<button class="chip" data-aly="${n}" aria-pressed="${!!s.exam && examYear(s.exam) === n}">${n}年春</button>`).join('')}</div></section>
-  <section><h2>志望校</h2>${G.length ? `<ol class="alg">${G.map((g, i) => `<li><div><small>第${i + 1}志望</small><a href="#g-${g.id}"><b>${esc(g.name)}</b></a></div><label>試験日<input type="date" data-ald="${g.id}" value="${i ? g.date || '' : s.exam || g.date || ''}" aria-label="${esc(g.name)}の試験日"></label><div class="row">${i ? `<button class="btn sm" data-altop="${g.id}">第1志望にする</button>` : ''}<button class="btn sm gh2" data-aldel="${g.id}">外す</button></div></li>`).join('')}</ol>` : '<p class="empty">まだ決まっていなければ、ここは空のままでかまいません。本番の日だけでも設定できます。</p>'}
-    <label class="fd">志望校を足す<input id="alq" class="sq" type="search" value="${esc(q)}" placeholder="例：東大、横国、早稲田 政経" autocomplete="off"></label><div id="alr">${hitHTML()}</div><p class="lead">候補は、Lemma 数学に入っている大学です。ない学部は、名前をそのまま足せます。配点は、足したあとに名前を押すと直せます。</p></section>`;
+  <section><h2>志望校</h2>${G.length ? `<ol class="alg">${G.map((g, i) => `<li><div><small>第${i + 1}志望</small><a href="#g-${g.id}"><b>${esc(g.name)}</b></a><small>${devOf(target(g)).trim() || '目標の偏差値は、まだ入っていません'}</small></div><label>試験日<input type="date" data-ald="${g.id}" value="${i ? g.date || '' : s.exam || g.date || ''}" aria-label="${esc(g.name)}の試験日"></label><div class="row">${i ? `<button class="btn sm" data-altop="${g.id}">第1志望にする</button>` : ''}<button class="btn sm gh2" data-aldel="${g.id}">外す</button></div></li>`).join('')}</ol>` : '<p class="empty">まだ決まっていなければ、ここは空のままでかまいません。本番の日だけでも設定できます。</p>'}
+    <label class="fd">志望校を足す<input id="alq" class="sq" type="search" value="${esc(q)}" placeholder="例：東大、横国、早稲田 政経" autocomplete="off"></label><div id="alr">${hitHTML()}</div><p class="lead">ない学部は、名前をそのまま足せます。目標の偏差値は、主な大学なら自動で入ります。配点は、足したあとに名前を押すと直せます。</p></section>`;
 }
 export function subjHTML() { const s = S().set; return `<section><h2>教科と科目</h2><div class="chips">${APPS.map(a => `<button class="chip s-${a.id}" data-on="${a.id}" aria-pressed="${s.on.includes(a.id)}">${a.subj}</button>`).join('')}</div>${[['hist', '地歴公民で受ける科目'], ['sci', '理科基礎で受ける科目']].filter(([k]) => s.on.includes(k)).map(([k, n]) => `<h3>${n}</h3><div class="chips">${Object.entries(LINES[k]).filter(([l]) => !(k === 'sci' && l === 'j')).map(([l, x]) => `<button class="chip s-${k}" data-sub="${k}|${l}" aria-pressed="${s.subs[k].includes(l)}">${x}</button>`).join('')}</div>`).join('')}</section>`; }
 export function bind() { const e = $('#alq'); if (e) e.oninput = () => { q = e.value; $('#alr').innerHTML = hitHTML(); }; }
@@ -45,7 +48,7 @@ export function page(main) {
   bind();
 }
 const need = d => { if (!st.isDate(d) || d <= st.today()) { toast('あしたより後の日を選んでください'); return false; } return true; };
-function add(name, md, form, tg) { const f = FORMS[form], first = !S().goals.length, d = dateOf(md) || (first ? S().set.exam : ''); st.put('goals', { name, date: d, ct: { ...f[1] }, ctTo: f[2], ni: { ...f[3] }, line: 0, note: f[4], ...(tg ? { tg } : {}) }); q = ''; toast('志望校に足しました'); }
+function add(name, md, form, tg) { const f = FORMS[form], first = !S().goals.length, d = dateOf(md) || (first ? S().set.exam : ''); st.put('goals', { name, date: d, ct: { ...f[1] }, ctTo: f[2], ni: { ...f[3] }, line: 0, note: f[4], ...(tg ? { tg } : {}) }); q = ''; const t = target(S().goals.at(-1)); toast(t ? `足しました。目標の偏差値は${t.dev}です` : '志望校に足しました'); }
 export async function click(d) {
   if (d.aluniv) { const u = UNIV.find(x => x[0] === d.aluniv); if (u) add(u[1], u[2], shape(u[1], u[3]), u[0]); return true; }
   if (d.alfree !== undefined) { const n = q.trim().slice(0, 40); if (n) add(n, '', shape(n, 1)); return true; }
