@@ -1,8 +1,8 @@
 // 新しい版が公開されたかを調べて、切りかえる。版は公開するたびに、下の VER と version.json をそろえて上げる
 import { $, toast } from './dom.js';
-export const VER = '2026.12.27h';
+export const VER = '2026.12.27i';
 /** アプリを中で開いている途中や、入力の途中は、勝手に開き直さない */
-const busy = () => /^#(a-|edit|setup|all|auto|hear|goal|stats|book|ev|note|past|apply|focus|m-|links|course|claude)/.test(location.hash) || !!$('dialog[open]');
+const busy = () => /^#(a-|edit|setup|all|auto|hear|whole|goal|stats|book|ev|note|past|apply|focus|m-|links|course|claude)/.test(location.hash) || !!$('dialog[open]');
 let last = 0;
 function bar(html) { let b = $('#upd'); if (!b) { b = document.createElement('div'); b.id = 'upd'; b.setAttribute('role', 'status'); document.body.append(b); } b.innerHTML = html; }
 const latest = async () => (await (await fetch('version.json?check=' + Date.now(), { cache: 'no-store' })).json()).v;

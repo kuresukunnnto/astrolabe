@@ -15,8 +15,8 @@ export const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') && iso(at(s)) === s
  *      me 学力からプランの入力(いまの学力・学校の形・使える時間。auto.js) /
  *      subs 選んだ科目 / jr 中学範囲を数えるか
  */
-const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, ctd: '', share: 0, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', me: null, t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, course: null, ai: null, del: {}, saved: 0 });
-const fill = j => { const f = fresh(), s = { ...f, ...j, set: { ...f.set, ...j.set } }; s.set.subs = { ...f.set.subs, ...s.set.subs }; s.est = { ...f.est, ...s.est }; if (!s.ai?.days || typeof s.ai.days !== 'object') s.ai = null; return s; };
+const fresh = () => ({ v: 1, set: { exam: '', start: '', ct: true, ctd: '', share: 0, mins: [90, 60, 60, 60, 60, 60, 90], on: ['math', 'eng', 'jpn', 'hist', 'sci', 'info'], w: null, subs: { hist: [], sci: [] }, jr: true, theme: '', win: 'in', me: null, t: 0 }, goals: [], mocks: [], ev: [], books: [], notes: [], past: [], apply: [], bag: {}, log: {}, check: {}, off: {}, memo: {}, est: { ct: {}, ni: {} }, timer: null, course: null, ai: null, master: null, del: {}, saved: 0 });
+const fill = j => { const f = fresh(), s = { ...f, ...j, set: { ...f.set, ...j.set } }; s.set.subs = { ...f.set.subs, ...s.set.subs }; s.est = { ...f.est, ...s.est }; if (!s.ai?.days || typeof s.ai.days !== 'object') s.ai = null; if (!Array.isArray(s.master?.items)) s.master = null; else { s.master.seen ||= {}; s.master.log ||= []; } return s; };
 let S = fresh();
 export function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); S = j && j.v === 1 ? fill(j) : fresh(); } catch { S = fresh(); } return S; }
 load();
@@ -52,7 +52,7 @@ export function merge(a, b) {
   const A = fill(a), B = fill(b), o = fill(A); o.del = { ...B.del, ...A.del };
   for (const l of ['goals', 'mocks', 'ev', 'books', 'notes', 'past', 'apply']) { const m = new Map(); for (const x of [...A[l], ...B[l]]) if (x && x.id && !(num(o.del[x.id]) >= num(x.t)) && !(m.has(x.id) && num(m.get(x.id).t) >= num(x.t))) m.set(x.id, x); o[l] = [...m.values()]; }
   o.log = {}; for (const L of [A.log, B.log]) for (const d in L) for (const s in L[d]) { const x = o.log[d] ||= {}; x[s] = Math.max(x[s] || 0, num(L[d][s])); }
-  o.check = { ...B.check, ...A.check }; o.memo = { ...B.memo, ...A.memo }; o.off = { ...B.off, ...A.off }; o.bag = { ...B.bag, ...A.bag }; if (num(B.set.t) > num(A.set.t)) { o.set = B.set; o.est = B.est; } if (num(B.ai?.t) > num(A.ai?.t)) o.ai = B.ai; return o;
+  o.check = { ...B.check, ...A.check }; o.memo = { ...B.memo, ...A.memo }; o.off = { ...B.off, ...A.off }; o.bag = { ...B.bag, ...A.bag }; if (num(B.set.t) > num(A.set.t)) { o.set = B.set; o.est = B.est; } if (num(B.ai?.t) > num(A.ai?.t)) o.ai = B.ai; if (num(B.master?.t) > num(A.master?.t)) o.master = B.master; return o;
 }
 export const own = () => ({ app: APP, at: new Date().toISOString(), data: S });
 export function restore(d) { if (!d || d.v !== 1) throw new Error('Astrolabeのバックアップではないようです'); S = merge(S, d); save(); }
