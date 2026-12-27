@@ -2,7 +2,7 @@
 // 時間や配分の決め方は Astrolabe の目安で、合格を保証する計算ではない
 import { state, save, today, between } from './store.js';
 import { APPS } from './apps.js';
-import { latestReal } from './score.js';
+import { latestReal, realOf } from './score.js';
 import { LEVEL, BANDS } from '../data/level.js';
 /** 学校の形 [名前, 説明, 授業のある曜日, 授業のある日に使える分, ない日に使える分, 週のレポートの分] */
 export const FORM = {
@@ -25,9 +25,9 @@ export function fromHs(h, pos = 0) { h = Math.max(35, Math.min(75, h)); const i 
  * いまの学力 { dev 全体, sub 教科ごと, date いつの値か, by mock/hand/hs, rough }。わからなければ null
  * 「模試」に入れた成績が、ここに手で入れた数字より新しければ、そちらを使う
  */
-export function now(s = state()) {
+export function now(s = state(), before = '') { // before: その日より前の模試だけで見る
   const m = me(s), sub = {}; let date = '', by = '';
-  for (const a of APPS) { const r = latestReal(a.id), h = real(m.sub[a.id]), useR = r?.dev && (!m.mt || r.d >= m.mt || (!h && !m.all)); if (useR) { sub[a.id] = r.dev; if (!s.set.on.includes(a.id)) continue; by = 'mock'; if (r.d > date) date = r.d; } else if (h) sub[a.id] = h; }
+  for (const a of APPS) { const r = before ? realOf(a.id).filter(x => x.type !== 'test' && x.d < before).at(-1) : latestReal(a.id), h = real(m.sub[a.id]), useR = r?.dev && (!m.mt || r.d >= m.mt || (!h && !m.all)); if (useR) { sub[a.id] = r.dev; if (!s.set.on.includes(a.id)) continue; by = 'mock'; if (r.d > date) date = r.d; } else if (h) sub[a.id] = h; }
   const L = Object.entries(sub).filter(([k]) => s.set.on.includes(k)).map(x => x[1]), mean = L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0;
   if (by) return { dev: Math.round(mean * 10) / 10, sub, date, by };
   if (m.src === 'mock' && (real(m.all) || L.length)) return { dev: real(m.all) || Math.round(mean * 10) / 10, sub, date: m.mt || today(), by: 'hand' };
@@ -53,18 +53,20 @@ const r1 = x => Math.round(x * 10) / 10, r10 = x => Math.round(x / 10) * 10;
 /** 使える時間のうち、どれだけを受験勉強に回すか 0.2〜1。本番が近いほど、差が大きいほど増やす */
 export function load(left, gap) { const b = left > 900 ? .3 : left > 540 ? .4 : left > 360 ? .5 : left > 180 ? .7 : .85; return Math.max(.2, Math.min(1, b + Math.max(-.1, Math.min(.3, gap / 5 * .08)))); }
 /** 計画の全体。足りないものがあれば need に入れて返す */
-export function build(s = state()) {
+export function build(s = state(), day = today()) {
   const g = s.goals[0], m = me(s), n = now(s), t = target(g), need = [!g && 'goal', !s.set.exam && 'exam', !m.kind && 'kind', !n && 'now', g && !t && 'target'].filter(Boolean); if (need.length) return { need };
-  const left = Math.max(1, between(today(), s.set.exam)), gap = r1(t.dev - n.dev), k = load(left, gap), free = 7 - m.cls.length, rep = free ? m.rep / free : 0;
-  const want = (c, x) => Math.max(0, (c ? m.a : m.b) - (c ? 0 : rep) - (ask(s).act?.includes(x) ? +ask(s).actm || 0 : 0)), ceil = d => Math.max(0, Math.floor(Math.min(fits(d, s), ramp(d, s)) / 10) * 10);
+  const left = Math.max(1, between(day, s.set.exam)), gap = r1(t.dev - n.dev), k = load(left, gap), free = 7 - m.cls.length, rep = free ? m.rep / free : 0;
+  const want = (c, x) => Math.max(0, (c ? m.a : m.b) - (c ? 0 : rep) - (ask(s).act?.includes(x) ? +ask(s).actm || 0 : 0)), ceil = d => Math.max(0, Math.floor(Math.min(fits(d, s), ramp(d, s, day)) / 10) * 10);
   const mins = Array.from({ length: 7 }, (_, d) => { const c = m.cls.includes(d), cap = want(c, d); return cap && ask(s).rest !== d ? Math.min(Math.max(Math.min(cap, 20), r10(cap * k)), ceil(d)) : 0; }), week = mins.reduce((a, b) => a + b, 0);
   const goal = mins.map((v, d) => { const cap = want(m.cls.includes(d), d); return v && Math.min(Math.max(Math.min(cap, 20), r10(cap * k)), Math.floor(fits(d, s) / 10) * 10); }); // 慣れたあとの時間
   const pace = r1(gap / Math.max(.25, left / 365)), hard = gap <= 0 ? 0 : pace <= 4 ? 1 : pace <= 8 ? 2 : pace <= 14 ? 3 : 4;
   return { need, g, n, t, gap, left, k, mins, goal, week, total: Math.round(week * left / 7 / 60), pace, hard, full: Math.round(week / Math.max(1, m.cls.length * m.a + free * m.b - (free ? m.rep : 0)) * 100) };
 }
+/** 先の日の、曜日ごとの分。自動でなければ、いまの設定のまま */
+export const minsAt = (d, s = state()) => { if (!active(s) || me(s).hand) return s.set.mins; const p = build(s, d); return p.need.length ? s.set.mins : p.mins; };
 export const HARD = ['目標に届いています', '無理のないペース', 'しっかり続けるペース', 'きつめのペース', 'かなり厳しいペース'];
 /** その日までに届いていたい偏差値。本番までの道のりの9割の所で、目標に着くように引く */
-export function aim(d, s = state()) { const n = now(s), t = target(s.goals[0]), e = s.set.exam; if (!n || !t || !e || t.dev <= n.dev) return null; const f = Math.max(0, Math.min(1, between(n.date, d) / Math.max(1, between(n.date, e) * .9))); return Math.round(n.dev + (t.dev - n.dev) * f); }
+export function aim(d, s = state(), before = '') { const n = now(s, before), t = target(s.goals[0]), e = s.set.exam; if (!n || !t || !e || t.dev <= n.dev) return null; const f = Math.max(0, Math.min(1, between(n.date, d) / Math.max(1, between(n.date, e) * .9))); return Math.round(n.dev + (t.dev - n.dev) * f); }
 /** 自動のときは、成績や残り日数が変わるたびに1日の時間を組み直す */
 export function refresh(s = state()) { const m = me(s); if (!m.on || m.hand) return false; const p = build(s); if (p.need.length || JSON.stringify(p.mins) === JSON.stringify(s.set.mins)) return false; s.set.mins = p.mins; save(); return true; }
 export function start() { const s = state(), m = me(s); if (build(s).need.length) return false; const was = m.on ? m.was : { mins: [...s.set.mins], w: s.set.w }; s.set.w = null; s.set.start ||= today(); setMe({ on: 1, hand: 0, was, d0: m.on && m.d0 || today() }); return true; }

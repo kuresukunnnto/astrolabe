@@ -3,6 +3,7 @@ import { state, today, at, iso, addDays, between, monday, checked } from './stor
 import { APPS, UNIT, ENTRY, due, nextUnit, nextUnits, scope, mastery, weak, missed, secOf, appMocks, dayOf } from './apps.js';
 import { latestReal } from './score.js';
 import * as auto from './auto.js';
+import { queue, jobs, monthOf } from './master.js';
 /** 共通テストの1日目。1月13日以降の最初の土曜日 */
 export const ctDate = y => { const d = new Date(y, 0, 13); d.setDate(13 + (6 - d.getDay() + 7) % 7); return iso(d); };
 /** 受験の年(1〜3月に受ける年)。4月以降の日付なら次の年 */
@@ -67,12 +68,14 @@ export function planned(id, L) {
 }
 /** 教科ごとの、きょうの具体的な課題。最初の1つがおすすめ */
 export function steps(id, min, d = today()) {
-  const o = [], n = due(id), u = nextUnit(id, auto.from(id)), x = missed(id)[0], w = weak(id, 6).filter(y => y.u !== x?.u), day = Math.floor(at(d) / 864e5), s = state().set, left = s.exam ? between(d, s.exam) : 9999;
+  const o = [], n = due(id), [again, fresh] = queue(id, state().master ? nextUnits(id, 999, auto.from(id)) : [nextUnit(id, auto.from(id))].filter(Boolean)), u = fresh[0], x = missed(id)[0], w = weak(id, 6).filter(y => y.u !== x?.u), day = Math.floor(at(d) / 864e5), s = state().set, left = s.exam ? between(d, s.exam) : 9999;
   const low = left > 240 && (auto.level(id) ?? 9) <= 1; // 土台の段階では、通しの模試より単元を先に
   if (min >= 60 && left < 420 && !low && sinceMock(id) >= (left < 90 ? 7 : 21)) o.push({ k: 'mock', name: '共通テスト型の模試', note: '時間を計って、直しまでで1セット', go: { math: 'kyo', eng: 'mock-kr1', jpn: 'kt', hist: 'kt', sci: 'kyo', info: 'mock-m1' }[id] });
   if (n) o.push({ k: 'rev', name: `復習 ${n}件`, note: '押すと、そのまま始まります', go: 'review' });
   if (x) o.push({ k: 'mis', name: x.u.name, note: `「${x.from}」で落とした単元`, go: 'u-' + x.u.id });
+  { const y = again.find(z => z !== x?.u); if (y) o.push({ k: 'redo', name: y.name, note: '全体計画のやり直し', go: 'u-' + y.id }); }
   if (u && u !== x?.u) o.push({ k: 'unit', name: u.name, note: `${u.era ? u.era + '・' : ''}新しい単元`, go: 'u-' + u.id });
+  if (min >= 60) { const j = jobs(id, monthOf(d)).find(z => !(z.k === 'ctm' && o.some(y => y.k === 'mock'))); if (j) o.push({ k: 'job', name: j.name, note: '全体計画の今月分', go: j.go }); }
   if (w.length && (!u || day % 2 === 0)) { const x = w[day % w.length].u; o.push({ k: 'weak', name: x.name, note: '弱い単元をもう一度', go: 'u-' + x.id }); }
   { const e = auto.testNear(d); if (e) o.unshift({ k: 'test', name: '定期テストの範囲', note: `${e.name}まで${between(d, e.date)}日`, go: '' }); }
   if (!o.length) o.push({ k: 'free', name: '好きな演習', note: '計画の単元はひと通り終わっています', go: 'drill' }); return o.slice(0, min >= 45 ? 3 : 2);
@@ -99,12 +102,15 @@ const r5 = x => Math.round(x / 5) * 5;
  */
 export function detail(n = 4, s = state()) {
   const d0 = today(), Q = {}, share = auto.revOf(s), days = [];
-  for (const id of s.set.on) { const M = missed(id).map(x => x.u), N = nextUnits(id, 400, auto.from(id, s)).filter(u => !M.includes(u)); Q[id] = { L: [...M, ...N], i: 0, left: 0, M: M.length, min: 0, done: [], miss: new Set(M), old: due(id) > 0 || scope(id, s).some(u => mastery(u).tried) }; }
+  for (const id of s.set.on) { const [G, F] = queue(id, nextUnits(id, 999, auto.from(id, s)), s), M = [...new Set([...missed(id).map(x => x.u), ...G])], N = F.filter(u => !M.includes(u)); Q[id] = { L: [...M, ...N], i: 0, left: 0, M: M.length, min: 0, done: [], miss: new Set(M), job: {}, old: due(id) > 0 || scope(id, s).some(u => mastery(u).tried) }; }
   for (let w = 0; w <= n; w++) for (const x of week(addDays(monday(d0), w * 7), s)) {
     if (x.d < d0 || x.d >= addDays(d0, n * 7)) continue; const e = auto.testNear(x.d, s), items = x.items.map(i => {
       const q = Q[i.id], parts = []; q.min += i.min; if (i.plan) return { id: i.id, min: i.min, parts: i.plan.map(y => ({ k: 'ai', name: UNIT[i.id + ':' + y.u]?.name || y.text || (y.k === 'rev' ? '復習' : y.k === 'mock' ? 'アプリの模試' : '紙の教材'), go: y.u ? 'u-' + y.u : '', min: y.min })) };
       let left = i.min; const rev = i.min >= 25 && (q.old || q.done.length) ? Math.max(5, r5(i.min * share)) : 0; if (rev) { parts.push({ k: 'rev', name: '復習', go: 'review', min: rev }); left -= rev; }
       if (e) { const t = r5(left / 2); if (t) { parts.push({ k: 'test', name: `テスト範囲(${e.name})`, go: '', min: t }); left -= t; } }
+      // 全体計画の模試・過去問・補強を、その月の日数にならして入れる
+      { const m = monthOf(x.d), jb = q.job[m] ||= { L: jobs(i.id, m, s), used: 0, from: x.d }; jb.all ??= jb.L.reduce((a, y) => a + y.min, 0); const end = addDays(addDays(m + '-01', 32).slice(0, 8) + '01', -1), want = jb.all * (between(jb.from, x.d) + 1) / (between(jb.from, end) + 1);
+        while (left >= 20 && jb.L.length && jb.used < want) { const y = jb.L[0], b = Math.min(left, y.min); parts.push({ k: y.k, name: y.name, go: y.go, min: b, cont: !!y.cont }); left -= b; y.min -= b; y.cont = 1; jb.used += b; if (y.min < 10) jb.L.shift(); } }
       while (left > 0) {
         const u = q.L[q.i]; if (!u) { parts.push({ k: 'free', name: '弱い単元と模試の演習', go: 'drill', min: left }); break; } const cont = q.left > 0; if (!cont) q.left = costOf(u, s); let b = Math.min(left, q.left); if (left - b < 10 && left > b) b = left; // 端の数分は、いまの単元に足す
         q.left = Math.max(0, q.left - b); if (q.left < 10) q.left = 0; const end = !q.left; parts.push({ k: q.miss.has(u) ? 'mis' : 'unit', name: u.name, go: 'u-' + u.id, min: b, cont, end }); left -= b; if (end) { q.i++; q.done.push({ u, d: x.d }); }

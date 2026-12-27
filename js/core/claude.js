@@ -5,6 +5,7 @@ import { legNow, week, bookToday, events } from './plan.js';
 import { CAUSE, SUBJ, realMocks, causes } from './score.js';
 import { dueNotes } from './kit.js';
 import * as auto from './auto.js';
+import { master, monthOf, nameOf, doneOf } from './master.js';
 export const LIMIT = 14, W = ['日', '月', '火', '水', '木', '金', '土'];
 /** 相談の種類 [名前, 説明, 日数, 頼むこと] */
 export const ASK = {
@@ -30,6 +31,7 @@ export function prompt({ kind = 'week', wish = '', parts = Object.fromEntries(Ob
   if (parts.goal && auto.active()) { const p = auto.build(), m = auto.me(); if (!p.need.length) sec('学力と環境', [`学校: ${auto.FORM[m.kind][0]}`, `いまの偏差値: 約${p.n.dev}${p.n.rough ? '(高校の偏差値からの推定)' : ''}`, `第1志望の目標の偏差値: ${p.t.dev}(差 ${p.gap})`]); sec('私の事情', auto.answers().map(([a, b]) => `${a}: ${one(b)}`)); }
   if (parts.mock) { const R = realMocks().slice(-3).reverse(); sec('現実の模試(新しい順)', R.map(m => `${m.date} ${one(m.name)}: ${m.rows.filter(r => r.score !== '' || r.dev).map(r => `${SUBJ[r.s][0]}${r.score !== '' ? ` ${r.score}/${r.max}点` : ''}${r.dev ? ` 偏差値${r.dev}` : ''}`).join('、')}${parts.goal && m.judge?.some(j => j.j) ? `。判定 ${m.judge.filter(j => j.j).map(j => `${one(j.name)} ${j.j}`).join('、')}` : ''}${m.todo?.some(t => !t.done) ? `。まだ直していない問題 ${m.todo.filter(t => !t.done).map(t => `${APP[t.s]?.subj} ${one(t.text)}`).join('、')}` : ''}`)); sec('アプリで解いた模試(教科ごとに最新)', on().map(a => { const m = appMocks(a.id).filter(x => x.kind !== 'part').at(-1); return m && `${a.subj}: ${one(m.name)} ${m.score}/${m.max}点(${m.d})`; })); const c = causes(); if (c.length) sec('模試でのまちがいの原因', [c.map(([k, v]) => `${CAUSE[k]} ${v}問`).join('、')]); }
   if (parts.prog) { const P = Array.from({ length: 7 }, (_, i) => addDays(d, -i)); sec('教科ごとの進み具合', on().map(a => { const x = summary(a.id); return `${a.subj}: 定着度${pc(x.m)}、手をつけた単元${x.tried}/${x.total}、復習の時期が来た問題${due(a.id)}件、この7日の学習${Math.round(P.reduce((t, y) => t + secOf(a.id, y), 0) / 60)}分`; }).concat(dueNotes(d).length ? `紙のまちがいノートの見直し: ${dueNotes(d).length}件` : '')); }
+  if (parts.prog && master()) { const m = monthOf(d); sec('全体計画の今月分(まだのもの)', on().map(a => { const L = master().items.filter(x => x.s === a.id && x.m === m && !doneOf(x)); return L.length && `${a.subj}: ${L.slice(0, 12).map(x => one(nameOf(x)) + (x.n > 1 ? `${x.n}回` : '')).join('、')}${L.length > 12 ? ` ほか${L.length - 12}件` : ''}`; })); }
   if (parts.ev) sec('予定', events().filter(e => e.date >= d && between(d, e.date) <= 120 && (parts.goal || !(e.auto && e.name !== '大学入学共通テスト'))).slice(0, 10).map(e => `${day(e.date)} ${one(e.name)}`));
   if (parts.book) sec('紙の教材', s.books.filter(b => b.done < b.total).map(b => { const q = bookToday(b, d); return `${APP[b.s].subj}「${one(b.name)}」 ${b.done}/${b.total}${b.unit}${b.by ? `、${b.by}までに終えたい(1日${q.n}${b.unit}の計算)` : ''}`; }));
   if (!n) { o.push('まず、いちばん大事だと思うことを教えてください。分からないことは、先に私に聞いてください。'); return o.join('\n\n'); }
